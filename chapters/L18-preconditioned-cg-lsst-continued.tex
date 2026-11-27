@@ -1,0 +1,176 @@
+\section{Preconditioned CG and LSST Continued}\label{ch:L18}
+\chaptersource{Lecture of March 4, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+In \cref{ch:L17} we saw that the trace of $L_T^{\dagger} L_G$, the sum of the
+generalized eigenvalues of $(L_G, L_T)$, is a sum of effective resistances,
+and that PCG can be fast when only a few generalized eigenvalues are large.
+This lecture identifies that trace with the total stretch of the edges of
+$G$ over the tree $T$, and quotes the existence of low-stretch spanning
+trees, whose total stretch is $O(m \log n \, (\log\log n)^2)$. We then show
+that some polynomial of low degree is small at all eigenvalues when only a
+few eigenvalues are large, and conclude that PCG with a low-stretch
+spanning tree as preconditioner needs $O(m^{1/3} \log n)$ iterations per
+bit.
+
+Throughout this lecture, $G = (V, E, w)$ is a connected undirected graph
+with positive edge weights, $n \ge 2$ vertices and $m$ edges, and $T$ is a
+spanning tree of $G$. We use the notation of \cref{ch:L17}: the set
+$\lambda_f$ of generalized eigenvalues (\cref{L17:def:lambdaf}),
+preconditioned CG (PCG), and iterations per bit.
+
+\subsection{Low stretch spanning trees (LSST)}\label{L18:sec:lsst}
+
+\begin{definition}\label{L18:def:stretch}
+Let $e = (u, v) \in E$, and let $w_1, \dots, w_k$ be the weights of the
+edges on the path from $u$ to $v$ in $T$. The \emph{stretch} of $e$ with
+respect to $T$ is
+\[
+  \Stretch_T(e) \coloneqq w_G(e) \sum_{i=1}^{k} \frac{1}{w_i} .
+\]
+\end{definition}
+
+An edge of $T$ has stretch $1$. If each edge of weight $w$ is a resistor of
+resistance $1/w$, then $\sum_{i} 1/w_i$ is the effective resistance
+$\ER_T(u, v)$ between $u$ and $v$ in $T$, by the series rule
+(\cref{L02:hw:series}). Hence $\Stretch_T(e) = w_G(e) \ER_T(e)$, and
+\cref{L17:claim:trace} with $H = T$ gives
+\begin{equation}\label{L18:eq:trstretch}
+  \Tr(L_T^{\dagger} L_G) = \sum_{e \in E} \Stretch_T(e) .
+\end{equation}
+
+\begin{theorem}\label{L18:thm:lsst}
+For every connected graph $G$ with positive edge weights, $n$ vertices and
+$m$ edges, there exists a spanning tree $T$ of $G$ such that
+\[
+  \sum_{e \in E} \Stretch_T(e) = O\bigl(m \log n \, (\log\log n)^2\bigr) .
+\]
+\end{theorem}
+
+We call such a tree a \emph{low-stretch spanning tree} (LSST). We state
+\cref{L18:thm:lsst} without proof: both the algorithm that finds $T$ and
+its analysis are nontrivial.
+
+\subsection{Polynomials that are small at all but a few eigenvalues}
+
+The following theorem refines the Chebyshev bound behind the convergence
+of CG (\cref{L16:thm:cgrate}): the $k$ numbers above $\beta$ cost only $k$
+extra degrees, and the remaining numbers enter only through the ratio
+$\beta / \alpha$.
+
+\begin{theorem}[\added{Spielman--Woo}~{\cite{spielman2009note}}]\label{L18:thm:sw}
+Let \added{$0 < \alpha \le \beta$}, let $0 \le k \le N$ be integers, and
+let $\lambda_1, \dots, \lambda_N$ be real numbers with
+\[
+  \lambda_1 \ge \dots \ge \lambda_k \ge \beta \ge \lambda_{k+1} \ge \dots
+  \ge \lambda_N \ge \alpha .
+\]
+Then for every integer $t \ge k$ there exists a polynomial $P$ of degree at
+most $t$ such that
+\begin{enumerate}
+  \item $P(0) = 1$, and
+  \item for every $i \in \{1, \dots, N\}$,
+  \(\displaystyle
+    \abs{P(\lambda_i)} \le 2 \left( \frac{\sqrt{\beta/\alpha} - 1}
+      {\sqrt{\beta/\alpha} + 1} \right)^{t-k} .
+  \)
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $d = t - k$, and let $r$ be a polynomial of degree at most $d$ with
+$r(0) = 1$ such that
+\[
+  \abs{r(x)} \le 2 \left( \frac{\sqrt{\beta/\alpha} - 1}
+    {\sqrt{\beta/\alpha} + 1} \right)^{d}
+  \qquad\text{for all } \alpha \le x \le \beta .
+\]
+For $\alpha < \beta$, the scaled Chebyshev polynomial of degree $d$ from
+the proof of \cref{L16:thm:cgrate}, built for the interval
+$[\alpha, \beta]$ in place of $[\lmin, \lmax]$, has these properties. \added{For $\alpha = \beta$ the right side is $2$ if
+$d = 0$ and $0$ if $d \ge 1$, and $r(x) = (1 - x/\alpha)^d$ works.} Set
+\[
+  P(x) = r(x) \prod_{i \colon \lambda_i > \beta}
+    \Bigl(1 - \frac{x}{\lambda_i}\Bigr) .
+\]
+Since $\lambda_{k+1} \le \beta$, only indices $i \le k$ can have
+$\lambda_i > \beta$, so the product has at most $k$ factors and
+$\deg P \le d + k = t$. Also $P(0) = r(0) = 1$. It remains to bound
+$\abs{P(\lambda_i)}$ for $1 \le i \le N$.
+
+\emph{Case $\lambda_i > \beta$.} The factor $1 - x/\lambda_i$ vanishes at
+$x = \lambda_i$, so $P(\lambda_i) = 0$.
+
+\emph{Case $\lambda_i \le \beta$.} Then $\alpha \le \lambda_i \le \beta$,
+so $\abs{r(\lambda_i)}$ satisfies the bound. For each $j$ with
+$\lambda_j > \beta$ we have $0 < \lambda_i / \lambda_j < 1$, so
+$0 < 1 - \lambda_i / \lambda_j < 1$. Hence
+$\abs{P(\lambda_i)} \le \abs{r(\lambda_i)}$, which proves the bound.
+\end{proof}
+
+\subsection{PCG with a low-stretch spanning tree}
+
+Consider PCG with an LSST $T$ as preconditioner. Let
+$\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_{n-1}$ be the elements of
+$\lambda_f(L_G, L_T)$, listed with multiplicity and in decreasing order, as
+in \cref{L18:thm:sw}; together with $0$ they are the eigenvalues of
+$L_T^{\dagger} L_G$ (Section~\ref{L17:sec:back}). Since $T \preceq G$, every
+$\lambda_i$ satisfies $\lambda_i \ge 1$ (\cref{L17:prop:subgraph}). By
+\cref{L17:fact:trace}, \eqref{L18:eq:trstretch} and \cref{L18:thm:lsst},
+\[
+  \sum_{i=1}^{n-1} \lambda_i = \Tr(L_T^{\dagger} L_G)
+  = O\bigl(m \log n \, (\log\log n)^2\bigr) .
+\]
+Since the $\lambda_i$ are positive and add up to this trace, most of them
+must be small: for every $\beta > 0$, at most $\Tr(L_T^{\dagger} L_G) / \beta$ of
+them are at least $\beta$.
+
+\begin{theorem}\label{L18:thm:pcglsst}
+Let $T$ be a low-stretch spanning tree of $G$, as in \cref{L18:thm:lsst}.
+PCG with preconditioner $L_T$, applied to $L_G x = b$ with $b \perp \one$
+and started at $x_0 = 0$, needs $O(m^{1/3} \log n)$ iterations per bit.
+\added{More precisely, with $s = \Tr(L_T^{\dagger} L_G)^{1/3}$, after
+$6 j \lceil s \rceil$ iterations the $L_G$-norm of the error is at most
+$2^{-j}$ times its initial value, for every integer $j \ge 0$.}
+\end{theorem}
+
+\begin{proof}
+By \cref{L17:fact:cgpoly}, applied to the preconditioned system on
+$\one^{\perp}$ (\cref{L17:rem:singular}), it suffices to find a polynomial
+$P$ with $P(0) = 1$ and $\deg P \le \added{6 \lceil s \rceil}$ such that
+$\abs{P(\lambda_i)} \le 1/2$ for every $i$. Then $P^j$ has degree at most
+$6 j \lceil s \rceil$, satisfies $P^j(0) = 1$, and has
+$\abs{P^j(\lambda_i)} \le 2^{-j}$ for every $i$.
+
+Set
+\[
+  \beta = \Tr(L_T^{\dagger} L_G)^{2/3} = s^2 , \qquad
+  k = \Tr(L_T^{\dagger} L_G)^{1/3} = s = \sqrt{\beta} .
+\]
+Since each of the $n - 1 \ge 1$ numbers $\lambda_i$ is at least $1$, we
+have $s \ge 1$ and $\beta \ge 1$. \added{To apply \cref{L18:thm:sw},} let
+$k'$ be the number of eigenvalues $\lambda_i \ge \beta$. Then
+$k' \beta \le \Tr(L_T^{\dagger} L_G)$, so
+$k' \le \Tr(L_T^{\dagger} L_G)^{1/3} = \sqrt{\beta} = k$. \added{Every $\lambda_i$ is
+at least $1$,} so we take $\alpha = 1 \mathrel{\added{\le}} \added{\beta}$\added{, and we apply the theorem
+with $k'$ in place of $k$ and with $t = 2 \lceil k \rceil \ge k'$}. This
+gives a polynomial $Q$ of degree at most $2 \lceil k \rceil$ with
+$Q(0) = 1$. Since $t - k' \ge 2 \lceil k \rceil - k \ge \sqrt{\beta}$ and
+$0 \le (\sqrt{\beta} - 1)/(\sqrt{\beta} + 1) < 1$,
+\begin{align*}
+  \abs{Q(\lambda_i)}
+  &\le 2 \Bigl(\frac{\sqrt{\beta} - 1}{\sqrt{\beta} + 1}\Bigr)^{t - k'}
+   \le 2 \Bigl(1 - \frac{1}{\sqrt{\beta}}\Bigr)^{\sqrt{\beta}}
+   \le \frac{2}{e}
+\end{align*}
+for every $i$. Here we used
+$(\sqrt{\beta} - 1)/(\sqrt{\beta} + 1) \le (\sqrt{\beta} - 1)/\sqrt{\beta}$
+and $1 - y \le e^{-y}$. \added{The polynomial $P = Q^3$ has degree at most
+$6 \lceil k \rceil = 6 \lceil s \rceil$, satisfies $P(0) = 1$, and
+$\abs{P(\lambda_i)} \le 8/e^3 < 1/2$ for every $i$.}
+
+Thus PCG needs $O\bigl(\Tr(L_T^{\dagger} L_G)^{1/3}\bigr)$ iterations per bit. By
+\cref{L18:thm:lsst},
+$\Tr(L_T^{\dagger} L_G)^{1/3} = O\bigl(m^{1/3} (\log n)^{1/3}
+(\log\log n)^{2/3}\bigr)$, which is $O(m^{1/3} \log n)$.
+\end{proof}

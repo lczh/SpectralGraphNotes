@@ -1,0 +1,429 @@
+\section{Markov Chain Tree Theorem}\label{ch:L28}
+\chaptersource{Lecture of April 13, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture relates random walks to spanning trees. It starts from an
+algorithm that builds a random spanning tree of an undirected graph from a
+random walk, and then proves the Markov chain tree theorem: for the random
+walk on a strongly connected directed graph, the stationary probability of
+a vertex is proportional to the total weight of the convergent spanning
+trees rooted at it. The proof follows the tree of last exits of the walk.
+These trees perform a random walk of their own, and we show that the
+stationary probability of a tree is proportional to its weight. The
+directed spanning trees are those of \cref{ch:L27}.
+
+\subsection{Random spanning tree via random walks}\label{L28:sec:walktree}
+
+\begin{algorithm}[WalkTree]\label{L28:alg:walktree}
+\textbf{Input:} $G = (V, E)$, connected, undirected, unit weight.
+\begin{enumerate}
+  \item Pick $s \in V$ arbitrarily.
+  \item Run a random walk from $s$ until all vertices are visited.
+  \item Collect the edges $(i, j) \in E$ such that the step of the walk
+  along $(i, j)$ is the first visit to $v_j$.
+  \item Return the tree formed by the collected edges.
+\end{enumerate}
+\end{algorithm}
+
+\begin{theorem}\label{L28:thm:walktree}
+For every connected undirected graph $G$ with unit weights and every
+choice of $s$, the WalkTree algorithm returns a random ST of $G$, that is,
+a spanning tree chosen uniformly at random.
+\end{theorem}
+
+We state this theorem here without proof; \cref{ch:L29} returns to it. For
+example, let $G$ be a simple cycle $C_n$. Its spanning trees are the $n$
+paths obtained by deleting one edge, so the theorem says that WalkTree
+leaves out each edge of $C_n$ with probability $1/n$.
+
+\subsection{Random walks 101}\label{L28:sec:rw101}
+
+We use the following probability space. The \emph{sample space} is, for
+example, the set of all walks on $G$. An \emph{event} is, for example, the
+set of all walks that start at a given vertex $X_0$.
+
+\begin{definition}\label{L28:def:walkprob}
+The probability of a walk $X_0, X_1, \dots, X_k$ is
+\[
+  \Pr(X_0, X_1, \dots, X_k)
+  = \Pr(X_0) \cdot P_{X_0 X_1} \cdots P_{X_{k-1} X_k} ,
+\]
+where $\Pr(X_0)$ is the probability of the start vertex and $P_{ij}$ is the
+probability of a step from $i$ to $j$.
+\end{definition}
+
+A \emph{random variable} is, for example, the \emph{cover time}
+\[
+  C =
+  \begin{cases}
+    \text{the first time } t \text{ at which all of } V \text{ has been
+    visited, starting at } X_0 , \\
+    \text{undefined if there is no such } t .
+  \end{cases}
+\]
+
+Throughout the rest of this lecture, we assume the following.
+\begin{enumerate}
+  \item $G = (V, E)$ is directed, strongly connected and unit weight,
+  \added{without self-loops}, with $V = \{ 1, \dots, n \}$ (also written
+  $v_1, \dots, v_n$) and $E \subseteq V \times V$.
+  \item All trees are convergent STs of $G$ (\cref{L27:def:divergent}).
+  \item $P_{ij} = \operatorname{prob}(i, j) = 1 / \operatorname{outdeg}(i)$
+  for $(i, j) \in E$, and $P_{ij} = 0$ otherwise.
+  \item The weight of an edge $(i, j) \in E$ is $w_{ij} = P_{ij}$.
+\end{enumerate}
+
+\begin{definition}\label{L28:def:wT}
+The \emph{weight} of a tree $T$ is $w(T) = \prod_{e \in T} w(e)$.
+\end{definition}
+
+\begin{definition}\label{L28:def:trees}
+$\mathcal{T}_i(G)$ is the set of all convergent STs of $G$ rooted at $i$,
+and $\mathcal{T}(G)$ is the set of all convergent STs of $G$.
+\end{definition}
+
+We use the following standard fact about Markov chains, whose proof we
+omit. A \emph{closed class} of a Markov chain on a finite set $S$ is a set
+$R \subseteq S$ such that every state of $R$ can reach every other state of
+$R$, and no state outside $R$ can be reached from $R$.
+
+\begin{fact}\label{L28:fact:ergodic}
+Let $(Y_t)_{t \ge 0}$ be a Markov chain on a finite set $S$ with exactly one
+closed class $R$. Then the chain has a unique stationary distribution
+$\sigma$; it is positive on $R$ and zero outside $R$; and for every initial
+distribution and every $s \in S$,
+\[
+  \lim_{N \to \infty} \frac{1}{N} \sum_{1 \le t \le N} \Pr[Y_t = s]
+  = \sigma(s) .
+\]
+\end{fact}
+
+\subsection{Markov chain tree theorem}\label{L28:sec:mctt}
+
+\begin{theorem}[Markov chain tree theorem]\label{L28:thm:mctt}
+The random walk on $G$ has a unique stationary distribution $\pi$, and
+for every vertex $i$, $\pi_i$, the stationary probability of being at $i$,
+is
+\[
+  \pi_i = \frac{\sum_{T \in \mathcal{T}_i(G)} w(T)}
+               {\sum_{T \in \mathcal{T}(G)} w(T)} .
+\]
+\end{theorem}
+
+The distribution $\pi$ exists and is unique by \cref{L28:fact:ergodic}:
+since $G$ is strongly connected, all of $V$ is the only closed class of
+the walk. (This is also a case of the Perron--Frobenius theorem,
+\cref{L05:thm:pf}.) The rest of this lecture proves the formula for $\pi$.
+
+Let $X_0, X_1, \dots$ be a random walk on $G$, where $X_t \in \{1, \dots, n\}$
+is the index of the vertex visited at time $t$. Our goal is to define the
+\emph{last-visited tree} $B_t$ at time $t$. Let $\bar{V}_t$ be the set of
+indices of the vertices visited by time $t$, and for $i \in \bar{V}_t$ let
+\[
+  \ell(i, t) = \argmax_{0 \le j \le t} \{ X_j = i \}
+\]
+be the time of the last visit to $i$. The tree $B_t$ has the vertices
+$\bar{V}_t$ and the edges
+\[
+  E(B_t) = \bigl\{ \bigl( v_{X_{\ell(i,t)}}, v_{X_{\ell(i,t)+1}} \bigr)
+  \bigm| i \in \bar{V}_t \setminus \{ X_t \} \bigr\} ,
+\]
+that is, for each visited vertex other than the current one, the edge along
+which the walk last left it. \added{$B_t$ is a convergent tree on
+$\bar{V}_t$ with root $v_{X_t}$: every vertex $i \ne X_t$ has one
+out-edge, to a vertex whose last visit is later than $\ell(i, t)$, so
+following out-edges strictly increases the time of the last visit and
+ends at $X_t$, the only vertex without an out-edge.} In particular,
+$\operatorname{root}(B_t) = v_{X_t}$.
+
+\begin{example}\label{L28:ex:walk1}
+Consider the walk
+\[
+  \begin{array}{ll|cccccccccc}
+    \text{time} & t & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+    \hline
+    \text{walk} & X_t & 2 & 7 & 1 & 8 & 2 & 8 & 1 & 8 & 2 & 8
+  \end{array}
+\]
+At $t = 5$, the last visits are $\ell(1, 5) = 2$, $\ell(2, 5) = 4$ and
+$\ell(7, 5) = 1$; a vertex not visited by time $5$ has no last visit and
+no edge in $B_5$. Thus $B_5$ has the edges $v_1 \to v_8$, $v_2 \to v_8$ and
+$v_7 \to v_1$, with root $v_8 = v_{X_5}$. At $t = 6$ the walk returns to
+$v_1$, and $B_6$ has the edges $v_8 \to v_1$, $v_7 \to v_1$ and
+$v_2 \to v_8$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth]
+  \node at (-1.2,0) {$B_5$:};
+  \node (8) at (0,0) {$v_8$};
+  \node (2) at (-0.7,-1.0) {$v_2$};
+  \node (1) at (0.5,-1.0) {$v_1$};
+  \node (7) at (1.0,-2.0) {$v_7$};
+  \draw[->] (2) -- (8);
+  \draw[->] (1) -- (8);
+  \draw[->] (7) -- (1);
+  \begin{scope}[xshift=4.5cm]
+    \node at (-1.2,0) {$B_6$:};
+    \node (1) at (0,0) {$v_1$};
+    \node (8) at (-0.5,-1.0) {$v_8$};
+    \node (7) at (0.5,-1.0) {$v_7$};
+    \node (2) at (-0.8,-2.0) {$v_2$};
+    \draw[->] (8) -- (1);
+    \draw[->] (7) -- (1);
+    \draw[->] (2) -- (8);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\end{example}
+
+\begin{example}\label{L28:ex:walk2}
+Let $G$ be the directed graph below, and consider the walk
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,baseline=(c.base),
+    v/.style={circle,draw,inner sep=1pt,font=\small}]
+  \node (c) at (-1.6,0) {$G =$};
+  \node[v] (1) at (0,0.9) {1};
+  \node[v] (2) at (0.9,0) {2};
+  \node[v] (3) at (0,-0.9) {3};
+  \node[v] (4) at (-0.9,0) {4};
+  \draw[->] (4) -- (1);
+  \draw[->] (1) -- (2);
+  \draw[->] (2) to[bend right=50] (1);
+  \draw[->] (1) -- (3);
+  \draw[->] (2) -- (4);
+  \draw[->] (4) -- (3);
+  \draw[->] (2) -- (3);
+  \draw[->] (3) to[bend right=50] (2);
+\end{tikzpicture}
+\qquad
+$\begin{array}{ll|ccccccc}
+    \text{time} & t & 0 & 1 & 2 & 3 & 4 & 5 & 6 \\
+    \hline
+    \text{walk} & X_t & 1 & 2 & 1 & 3 & 2 & 4 & 1
+  \end{array}$
+\end{center}
+Every vertex has been visited by time $5$, so $B_5$ and $B_6$ are
+convergent spanning trees, rooted at $4$ and at $1$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    v/.style={circle,draw,inner sep=1pt,font=\small}]
+  \node at (-1.6,0.9) {$B_5$};
+  \node[v] (1) at (0,0.9) {1};
+  \node[v] (2) at (0.9,0) {2};
+  \node[v] (3) at (0,-0.9) {3};
+  \node[v] (4) at (-0.9,0) {4};
+  \draw[->] (1) -- (3);
+  \draw[->] (2) -- (4);
+  \draw[->] (3) to[bend right=50] (2);
+  \begin{scope}[xshift=4.2cm]
+    \node at (-1.6,0.9) {$B_6$};
+    \node[v] (1) at (0,0.9) {1};
+    \node[v] (2) at (0.9,0) {2};
+    \node[v] (3) at (0,-0.9) {3};
+    \node[v] (4) at (-0.9,0) {4};
+    \draw[->] (4) -- (1);
+    \draw[->] (2) -- (4);
+    \draw[->] (3) to[bend right=50] (2);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\end{example}
+
+When $\bar{V}_t = V$, the walk has reached the cover time. After the cover
+time, the trees $B_t, B_{t+1}, B_{t+2}, \dots$ are rooted convergent
+spanning trees, and they perform a random walk on trees: if $B_t$ is rooted
+at $k$ and the walk steps from $k$ to $i$, then only the last visits of $k$
+and $i$ change, so $B_{t+1}$ is obtained from $B_t$ by adding $(k, i)$ and
+removing the out-edge of $i$. Thus the next tree depends only on the
+current tree and the next step of the walk, and the trees $B_t$ form a
+Markov chain, the \emph{tree walk}.
+
+\begin{homework}\label{L28:thm:recurrent}
+Show that the tree walk has exactly one recurrent class, namely
+$\mathcal{T}(G)$:
+\begin{enumerate}
+  \item with probability $1$, all rooted trees in $\mathcal{T}(G)$ will be
+  visited, that is, each of them equals $B_t$ for some $t$;
+  \item from every tree in $\mathcal{T}(G)$, the tree walk reaches every
+  tree in $\mathcal{T}(G)$ with positive probability.
+\end{enumerate}
+\end{homework}
+
+\paragraph{Calculating the stationary distribution of the tree walk.}
+
+\begin{definition}\label{L28:def:nabla}
+For $T \in \mathcal{T}(G)$, $\sigma(T)$ is the stationary probability of
+the tree $T$ in the tree walk.
+\end{definition}
+
+By \cref{L28:thm:recurrent} and \cref{L28:fact:ergodic}, applied to the
+chain $(B_t)$ whose states are the trees on subsets of $V$, the stationary
+distribution $\sigma$ exists, is unique, is positive on $\mathcal{T}(G)$,
+and is zero on trees that do not span $V$.
+
+\begin{lemma}\label{L28:lem:pi}
+For every vertex $i$, $\pi_i = \sum_{T \in \mathcal{T}_i} \sigma(T)$, where
+$\mathcal{T}_i = \mathcal{T}_i(G)$ is the set of STs rooted at $i$.
+\end{lemma}
+
+\begin{proof}
+By \cref{L28:fact:ergodic}, applied first to the walk and then to the
+chain $(B_t)$, and since $\operatorname{root}(B_t) = v_{X_t}$,
+\begin{align*}
+  \pi_i &= \lim_{N \to \infty} \frac{1}{N} \sum_{1 \le t \le N}
+           \Pr(X_t = i) \\
+        &= \lim_{N \to \infty} \frac{1}{N} \sum_{1 \le t \le N}
+           \Pr[B_t \text{ rooted at } i]
+         = \sum_{T \in \mathcal{T}_i} \sigma(T) ,
+\end{align*}
+where the last step sums the limits over the finitely many trees rooted at
+$i$, and only spanning trees have $\sigma(T) \ne 0$.
+\end{proof}
+
+It remains to show that $\sigma(T)$ is proportional to $w(T)$. Let
+$T^{(i)}$ be an ST rooted at $i$. We find a recurrence for
+$\sigma(T^{(i)})$, and for that we need the precursors of $T^{(i)}$.
+
+First consider a successor of $T^{(i)}$, say $T^{(j)}$, reached when the
+walk steps from $i$ to $j$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    d/.style={circle,fill,inner sep=1.2pt},
+    o/.style={circle,draw,inner sep=1pt}]
+  \node at (-1.5,0.1) {$T^{(i)}$};
+  \node[d,label=above:$i$] (i) at (0,0) {};
+  \node[o] (c2) at (0.25,-0.5) {};
+  \node[o] (c3) at (0.6,-0.4) {};
+  \node[o,label=left:$k$] (k) at (-0.3,-0.5) {};
+  \draw (i) -- (c2); \draw (i) -- (c3);
+  \draw[->] (k) -- (i);
+  \node[o,label=right:$p(j)$] (pj) at (-0.05,-1.05) {};
+  \draw[->] (pj) -- (k);
+  \node[d,label=left:$j$] (j) at (-0.25,-1.55) {};
+  \draw[->,gray] (j) -- (pj);
+  \draw (j) -- (-0.85,-2.35) -- (0.35,-2.35) -- cycle;
+  \node at (-0.25,-2.1) {$T'$};
+  \draw[->,gray] (i) .. controls (1.9,0.1) and (1.8,-1.9) .. (j);
+  \node[gray] at (1.05,-1.95) {add};
+  \node[gray] (rm) at (-1.6,-1.0) {remove};
+  \draw[->,gray] (rm) -- (-0.18,-1.3);
+  \draw[-{Implies},double distance=1.5pt] (2.0,-1.0) -- (2.7,-1.0);
+  \begin{scope}[xshift=4.5cm]
+    \node[d,label=above:$j$] (j) at (0,0) {};
+    \draw (j) -- (-0.7,-0.9) -- (0.3,-0.9) -- cycle;
+    \node at (-0.15,-0.65) {$T'$};
+    \node[o,label=above:$i$] (i) at (1.0,-0.5) {};
+    \draw[->] (i) -- (j);
+    \draw (i) -- (1.7,-0.6);
+    \draw (i) -- (1.5,-0.9);
+    \draw (1.0,-0.65) -- (0.1,-2.3) -- (2.0,-2.3) -- cycle;
+    \node[o,label={[font=\small]below right:$p(j)$}] (pj) at (0.75,-1.65) {};
+    \draw[->] (pj) -- (0.97,-0.78);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+Thus, with $p(j)$ the head of the out-edge of $j$ in $T^{(i)}$,
+\[
+  T^{(j)} = T^{(i)} + (i, j) - \bigl( j, p(j) \bigr) .
+\]
+
+Now consider a precursor of $T^{(i)}$, that is, a tree $T^{(k)}$ rooted at
+some $k$ from which the step $k \to i$ of the walk leads to $T^{(i)}$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    d/.style={circle,fill,inner sep=1.2pt},
+    o/.style={circle,draw,inner sep=1pt}]
+  \node at (-1.7,0) {$T^{(k)}$};
+  \node[d,label=above:$k$] (k) at (0,0.3) {};
+  \draw (k) -- (-1.0,-1.4) -- (1.0,-1.4) -- cycle;
+  \node[o,label=left:$i$] (i) at (0,-0.7) {};
+  \draw[->,gray] (k) .. controls (1.4,0.3) and (1.2,-0.8) .. (i);
+  \node[gray] at (1.5,-0.6) {add};
+  \begin{scope}[yshift=-2.6cm]
+    \node[d,label=above:$i$] (i) at (0,0) {};
+    \node[d,label=left:$k_j$] (kj) at (-0.45,-0.55) {};
+    \draw[->,gray] (kj) -- (i);
+    \draw (i) -- (0.4,-0.6);
+    \draw (kj) -- (-0.8,-0.9); \draw (kj) -- (-0.2,-0.9);
+    \draw (-0.45,-0.9) -- (-0.6,-1.5);
+    \draw (-0.45,-0.9) -- (-0.2,-1.5);
+    \node[o,label=below:$j$] (j) at (-0.15,-1.6) {};
+    \draw[->,gray] (i) .. controls (1.4,-0.2) and (1.2,-1.6) .. (j);
+    \node[gray] at (1.5,-1.4) {add};
+    \node[gray] (rm) at (-1.8,-0.1) {remove};
+    \draw[->,gray] (rm) -- (-0.3,-0.3);
+  \end{scope}
+  \draw[-{Implies},double distance=1.5pt] (2.2,-3.3) -- (2.9,-3.3);
+  \node at (2.55,-2.95) {\small precursor};
+  \begin{scope}[xshift=4.6cm,yshift=-2.4cm]
+    \node[d,label=above:$k_j$] (kj) at (0,0) {};
+    \draw (kj) -- (-0.7,-1.0) -- (0.7,-1.0) -- cycle;
+    \node[o,label=left:$j$] (j) at (0,-0.75) {};
+    \node[d,label=left:$i$] (i) at (0,-1.4) {};
+    \draw[->] (i) -- (j);
+    \draw (i) -- (-0.4,-2.1) -- (0.4,-2.1) -- cycle;
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+By the successor rule, $T^{(i)} = T^{(k)} + (k, i) - (i, j)$, where
+$(i, j) \in E$ is the out-edge of $i$ in $T^{(k)}$. Hence $(k, i)$ is an
+edge of $T^{(i)}$, and
+\begin{equation}\label{L28:eq:precursor}
+  T^{(k)} = T^{(i)} + (i, j) - (k_j, i) . \tag{$**$}
+\end{equation}
+Here $k = k_j$ is determined by $j$. \added{Removing $(k, i)$ from
+$T^{(i)}$ and adding $(i, j)$ gives a tree rooted at $k$ exactly when $j$
+lies in the subtree of $k$, that is, when $(k, i)$ is the last edge of the
+path from $j$ to $i$ in $T^{(i)}$. Conversely, for every $(i, j) \in E$,
+this vertex $k_j$ makes \eqref{L28:eq:precursor} a precursor of
+$T^{(i)}$, and different $j$ give different precursors, since $i$ has
+different out-edges in them.}
+
+\paragraph{A recurrence for $T^{(i)}$.}
+The tree walk enters $T^{(i)}$ only from its precursors, and from the
+precursor \eqref{L28:eq:precursor} with probability $P_{k_j i}$. Thus by
+\eqref{L28:eq:precursor}, the stationarity of $\sigma$ at $T^{(i)}$ reads
+\begin{equation}\label{L28:eq:recurrence}
+  \sigma\bigl( T^{(i)} \bigr) = \sum_{(i,j) \in E}
+  \sigma\bigl( T^{(i)} + (i, j) - (k_j, i) \bigr) P_{k_j i} . \tag{$*$}
+\end{equation}
+
+\begin{claim*}
+$w\bigl( T^{(i)} \bigr)$ satisfies \eqref{L28:eq:recurrence}.
+\end{claim*}
+
+\begin{proof}
+The tree $T^{(i)} + (i, j) - (k_j, i)$ has the edge $(i, j)$ of weight
+$P_{ij}$ in place of the edge $(k_j, i)$ of weight $P_{k_j i}$, so
+\[
+  \sum_{(i,j) \in E} w\bigl( T^{(i)} + (i, j) - (k_j, i) \bigr) P_{k_j i}
+  = \sum_{(i,j) \in E}
+    \frac{w\bigl( T^{(i)} \bigr) P_{ij}}{P_{k_j i}}\, P_{k_j i}
+  = w\bigl( T^{(i)} \bigr) ,
+\]
+where the factors $P_{k_j i}$ cancel, and the sum is $w\bigl( T^{(i)} \bigr)$
+since $\sum_{(i,j) \in E} P_{ij} = 1$.
+\end{proof}
+
+\begin{remark}
+\added{The assumption that $G$ has no self-loops enters here. A step
+$i \to i$ would leave the tree unchanged, so \eqref{L28:eq:recurrence}
+would need the extra term $\sigma(T^{(i)}) P_{ii}$ on the right, and the
+sum in the claim, now over $j \ne i$, would be $1 - P_{ii}$. The weights
+$w$ satisfy the equation with the extra term as well.}
+\end{remark}
+
+\begin{proof}[Proof of \cref{L28:thm:mctt}]
+The equations \eqref{L28:eq:recurrence}, one for each tree in
+$\mathcal{T}(G)$, are the stationarity equations of the tree walk on
+$\mathcal{T}(G)$, which it never leaves. By the claim, the weights
+$w(T) > 0$, normalized to sum to $1$ over $\mathcal{T}(G)$, satisfy them,
+so they form a stationary distribution. Since the stationary distribution
+is unique, $\sigma(T) = w(T) / \sum_{T' \in \mathcal{T}(G)} w(T')$. By
+\cref{L28:lem:pi},
+\[
+  \pi_i = \sum_{T \in \mathcal{T}_i(G)} \sigma(T)
+  = \frac{\sum_{T \in \mathcal{T}_i(G)} w(T)}
+         {\sum_{T \in \mathcal{T}(G)} w(T)} ,
+\]
+which is the Markov chain tree theorem.
+\end{proof}

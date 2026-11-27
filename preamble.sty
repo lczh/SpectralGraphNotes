@@ -1,0 +1,146 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{preamble}[2026/11/26 Spectral Graph Theory notes preamble]
+
+\newif\ifreviewbuild
+\ifdefined\reviewbuild \reviewbuildtrue \fi
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage[margin=1.1in]{geometry}
+\RequirePackage{microtype}
+\RequirePackage{titlesec}
+
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{amsthm}
+\RequirePackage{mathtools}
+
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,patterns,shapes.geometric,
+  decorations.pathmorphing,decorations.markings}
+\RequirePackage{circuitikz}   % resistors and batteries (Lectures 2-3)
+\RequirePackage{enumitem}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+
+\setlist[enumerate,1]{label=\arabic*)}
+\setlist[enumerate,2]{label=\alph*)}
+
+\setcounter{tocdepth}{2}
+
+\RequirePackage[colorlinks,citecolor=blue,bookmarks=true,bookmarksnumbered=true,hypertexnames=false]{hyperref}
+\RequirePackage[capitalize,nameinlink]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\numberwithin{equation}{section}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{fact}[theorem]{Fact}
+\newtheorem*{theorem*}{Theorem}
+\newtheorem*{lemma*}{Lemma}
+\newtheorem*{claim*}{Claim}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{algorithm}[theorem]{Algorithm}
+\newtheorem{homework}[theorem]{Homework}     % Gary's "HW"
+\newtheorem*{definition*}{Definition}
+\newtheorem*{example*}{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem*{remark*}{Remark}
+\newtheorem*{note}{Note}                     % Gary's "Note", unnumbered
+
+\theoremstyle{plain}
+\newcommand{\namedtheoremname}{}
+\newtheorem*{namedtheoreminner}{\namedtheoremname}
+\newenvironment{namedtheorem}[1]
+  {\renewcommand{\namedtheoremname}{#1}\begin{namedtheoreminner}}
+  {\end{namedtheoreminner}}
+
+\crefname{section}{Lecture}{Lectures}
+\Crefname{section}{Lecture}{Lectures}
+\crefname{claim}{Claim}{Claims}
+\Crefname{claim}{Claim}{Claims}
+\crefname{fact}{Fact}{Facts}
+\Crefname{fact}{Fact}{Facts}
+\crefname{homework}{Homework}{Homework}
+\Crefname{homework}{Homework}{Homework}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\def\sg@crefthmalias#1{%
+  \AddToHook{env/#1/begin}{\@namedef{cref@theorem@alias}{#1}}}
+\sg@crefthmalias{lemma}\sg@crefthmalias{proposition}
+\sg@crefthmalias{corollary}\sg@crefthmalias{claim}\sg@crefthmalias{fact}
+\sg@crefthmalias{definition}\sg@crefthmalias{example}
+\sg@crefthmalias{algorithm}\sg@crefthmalias{homework}\sg@crefthmalias{remark}
+
+\definecolor{addedcolor}{rgb}{0,0,0.85}
+\definecolor{unclearcolor}{rgb}{0.8,0.3,0}
+
+\ifreviewbuild
+  \DeclareRobustCommand{\unclear}[1]{\begingroup\color{unclearcolor}%
+    \relax\ifmmode{#1}^{?}\else#1\textsuperscript{?}\fi\endgroup}
+  \newcommand{\added}[1]{\begingroup\color{addedcolor}#1\endgroup}
+\else
+  \DeclareRobustCommand{\unclear}[1]{%
+    \relax\ifmmode{#1}^{?}\else#1\textsuperscript{?}\fi}
+  \newcommand{\added}[1]{#1}
+\fi
+
+\newcommand{\figneeded}[1]{%
+  \par\begin{center}
+  \fbox{\parbox{0.85\linewidth}{\centering\small
+    \textbf{[Figure needed]}\par\smallskip #1}}%
+  \end{center}}
+
+\newcommand{\chaptersource}[1]{%
+  \par\noindent{\small\itshape #1\par}\bigskip}
+
+\pdfstringdefDisableCommands{%
+  \def\unclear#1{#1?}%
+  \def\added#1{#1}%
+}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\C}{\mathbb{C}}       % complex numbers (the conductance matrix is plain C)
+\newcommand{\E}{\mathbb{E}}       % expectation; \Pr is built in
+\DeclareMathOperator{\Var}{Var}
+\newcommand{\one}{\mathbf{1}}     % all-ones vector
+
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\DeclarePairedDelimiter{\floor}{\lfloor}{\rfloor}
+\DeclarePairedDelimiter{\ceil}{\lceil}{\rceil}
+\DeclarePairedDelimiterX{\ip}[2]{\langle}{\rangle}{#1, #2}
+
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Ker}{Ker}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\Span}{span}
+\DeclareMathOperator{\sign}{sign}
+\DeclareMathOperator{\vol}{vol}
+\let\Cap\relax                  % amssymb's \Cap (double cap) is not used here
+\DeclareMathOperator{\Cap}{Cap}
+\DeclareMathOperator{\ER}{ER}
+\DeclareMathOperator{\Stretch}{stretch} % \stretch is a LaTeX kernel command
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\newcommand{\lmin}{\lambda_{\min}}
+\newcommand{\lmax}{\lambda_{\max}}
+\newcommand{\NLap}{\mathcal{L}}   % normalized Laplacian D^{-1/2} L D^{-1/2}
+\newcommand{\Otil}{\widetilde{O}}
+
+\endinput

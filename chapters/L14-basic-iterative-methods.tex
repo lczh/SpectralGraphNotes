@@ -1,0 +1,650 @@
+\section{Basic Iterative Method, Extrapolation, Chebyshev Acceleration}\label{ch:L14}
+\chaptersource{Lecture of February 19, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+Iterative methods solve a linear system approximately: they improve a
+guess step by step, using only multiplications by the matrix. This
+lecture starts from the geometric series for $1/a$, which leads to
+Richardson's method, and analyzes its error through the eigenvalues of
+$I - A$. Scaling the system, the extrapolated method, makes the iteration
+converge for every symmetric positive definite matrix, with $O(\kappa)$
+iterations per bit of accuracy, where $\kappa$ is the condition number.
+Polynomial acceleration combines all the iterates; Chebyshev polynomials
+give the best combination, with $O(\sqrt{\kappa})$ iterations per bit, and
+a three-term recurrence turns it into an iterative algorithm. For the path
+$P_n$, using the bounds on $\lambda_2(P_n)$ from \cref{ch:L09}, the
+difference is $\Theta(n^2)$ against $O(n)$ iterations per bit.
+
+\subsection{The basic iterative method}\label{L14:sec:basic}
+
+Our goal is to solve $Au = b$ approximately. We start with a simpler
+problem: solve $a \cdot x = 1$ approximately, for a real number $a$,
+without division.
+
+\begin{definition}\label{L14:def:abar}
+For a real number $a$, let $\bar{a} = 1 - a$, so that $a = 1 - \bar{a}$.
+\end{definition}
+
+If $\abs{\bar{a}} < 1$, or equivalently $0 < a < 2$, the geometric series
+gives
+\[
+  \frac{1}{a} = \frac{1}{1 - \bar{a}} = 1 + \bar{a} + \bar{a}^2 + \cdots .
+\]
+Let
+\[
+  u^{(k)} = 1 + \bar{a} + \cdots + \bar{a}^{k-1}
+\]
+be the partial sums, with $u^{(0)} = 0$, the empty sum. They satisfy the
+recurrence
+\[
+  u^{(k+1)} = 1 + \bar{a}\, u^{(k)} ,
+\]
+which uses only multiplications and additions.
+
+Suppose now that the goal is $a \cdot x = b$. Set $v^{(k)} = b\, u^{(k)}$.
+Multiplying the recurrence by $b$ gives $v^{(0)} = 0$ and
+\begin{align*}
+  v^{(k+1)} &= b + \bar{a}\, v^{(k)} \\
+            &= b + (1 - a)\, v^{(k)} = v^{(k)} + \bigl(b - a v^{(k)}\bigr) .
+\end{align*}
+
+\subsubsection{Error analysis}
+
+\begin{proposition}\label{L14:prop:scalar}
+Let $a \neq 0$ and $b$ be real numbers, and let $v^{(k)}$ be defined by
+$v^{(0)} = 0$ and $v^{(k+1)} = v^{(k)} + (b - a v^{(k)})$. Then the errors
+\[
+  \varepsilon^{(k)} = \frac{b}{a} - v^{(k)}
+\]
+satisfy $\varepsilon^{(0)} = b/a$ and $\varepsilon^{(k)} = \bar{a}^k
+\varepsilon^{(0)}$ for every $k \ge 0$. Hence, \added{if $b \neq 0$,} the
+$v^{(k)}$ converge to $b/a$ if and only if $\abs{\bar{a}} < 1$, that is,
+$0 < a < 2$.
+\end{proposition}
+
+\begin{proof}
+By the computation above, $v^{(k)} = b(1 + \bar{a} + \cdots + \bar{a}^{k-1})$.
+If $\abs{\bar{a}} < 1$, then
+\begin{align*}
+  \varepsilon^{(k)}
+  &= b\bigl(1 + \bar{a} + \bar{a}^2 + \cdots\bigr)
+     - b\bigl(1 + \bar{a} + \cdots + \bar{a}^{k-1}\bigr) \\
+  &= b \bar{a}^k \bigl(1 + \bar{a} + \cdots\bigr)
+   = \frac{b \bar{a}^k}{a} = \bar{a}^k \Bigl(\frac{b}{a}\Bigr)
+   = \bar{a}^k \varepsilon^{(0)} .
+\end{align*}
+\added{For an arbitrary $a \neq 0$, the finite geometric sum gives
+$v^{(k)} = b (1 - \bar{a}^k) / (1 - \bar{a}) = b (1 - \bar{a}^k) / a$,
+which leads to the same formula.} Since $\varepsilon^{(0)} \neq 0$ when
+$b \neq 0$, the errors tend to $0$ if and only if $\abs{\bar{a}} < 1$.
+\end{proof}
+
+\subsection{Richardson's method}\label{L14:sec:richardson}
+
+The same recurrence makes sense for an $n \times n$ matrix $A$ and a
+vector $b$. There are two ways to view it.
+
+\paragraph{View 1.} Correct the current guess by the residual:
+\[
+  u^{(m+1)} = u^{(m)} + \underbrace{\bigl(b - A u^{(m)}\bigr)}_{\text{residual error}} .
+\]
+
+\paragraph{View 2.} Iterate an affine map:
+\[
+  u^{(m+1)} = (I - A) u^{(m)} + b = G u^{(m)} + b, \qquad G = I - A .
+\]
+
+The method has two advantages:
+\begin{enumerate}
+  \item each step costs $O(w(A))$ operations, where $w(A)$ is the number
+  of nonzero entries of $A$, and the work parallelizes well;
+  \item a fixed point is a solution: $u = Gu + b$ if and only if $Au = b$.
+\end{enumerate}
+It also has two disadvantages:
+\begin{enumerate}
+  \item it may not converge;
+  \item it may converge very slowly.
+\end{enumerate}
+
+\subsection{The error for Richardson}\label{L14:sec:error}
+
+Suppose that $A\bar{u} = b$, and let $G = I - A$.
+
+\begin{definition}\label{L14:def:error}
+The \emph{error} of the iterate $u^{(m)}$ is
+$\varepsilon^{(m)} = u^{(m)} - \bar{u}$.
+\end{definition}
+
+\begin{claim}\label{L14:claim:error}
+$\varepsilon^{(m+1)} = G \varepsilon^{(m)}$.
+\end{claim}
+
+\begin{proof}
+Since $A\bar{u} = b$,
+\begin{align*}
+  G\varepsilon^{(m)} &= G\bigl(u^{(m)} - \bar{u}\bigr) = G u^{(m)} - (I - A)\bar{u} \\
+  &= G u^{(m)} - \bar{u} + A\bar{u}
+   = \bigl(G u^{(m)} + b\bigr) - \bar{u} \\
+  &= u^{(m+1)} - \bar{u} = \varepsilon^{(m+1)} . \qedhere
+\end{align*}
+\end{proof}
+
+Hence $\varepsilon^{(m)} = G^m \varepsilon^{(0)}$. The method converges
+from the starting point $u^{(0)}$ if and only if
+\[
+  \lim_{m \to \infty} G^m \varepsilon^{(0)} = 0 ,
+\]
+and it converges from every starting point if and only if
+\[
+  \lim_{m \to \infty} G^m = 0 ,
+\]
+as we see by taking $\varepsilon^{(0)}$ to be the standard basis vectors.
+
+If $A$ is symmetric, then so is $G$, and
+\[
+  G = \sum_{i=1}^n \lambda_i\, v_i v_i^{\top} ,
+\]
+where $\lambda_1, \dots, \lambda_n$ are the eigenvalues of $G$ and
+$v_1, \dots, v_n$ are corresponding orthonormal eigenvectors. Then
+$G^m = \sum_i \lambda_i^m v_i v_i^{\top}$, so Richardson's method converges
+from every starting point if and only if $\abs{\lambda_i} < 1$ for all
+$i$. For a general symmetric $A$, however, there may be an $i$ with
+$\abs{\lambda_i} \ge 1$: since the eigenvalues of $G$ are the numbers
+$1 - \lambda$ for the eigenvalues $\lambda$ of $A$, this happens whenever
+$A$ has an eigenvalue outside the interval $(0, 2)$. A simple
+modification gives convergence for every symmetric positive definite $A$.
+
+\subsection{The extrapolated method}\label{L14:sec:extrapolated}
+
+Throughout this subsection, $A$ is symmetric \added{positive definite}, with
+largest eigenvalue $M = \lmax(A)$ and smallest eigenvalue
+$m = \lmin(A) > 0$. Our goal is to make Richardson's method converge.
+
+For $\alpha \neq 0$, we have $Ax = b$ if and only if $\alpha A x = \alpha b$.
+Richardson's method for the scaled system is the new recurrence
+\begin{align*}
+  u^{(k+1)} &= u^{(k)} + \alpha\bigl(b - A u^{(k)}\bigr), \quad\text{or} \\
+  u^{(k+1)} &= (I - \alpha A) u^{(k)} + \alpha b .
+\end{align*}
+Set $G_\alpha = I - \alpha A$. By \cref{L14:claim:error} applied to
+$\alpha A$, the errors satisfy $\varepsilon^{(k)} = G_\alpha^k
+\varepsilon^{(0)}$. Let
+\[
+  \sigma(G) = \max_i \abs{\lambda_i(G)}
+\]
+be the spectral radius of a symmetric matrix $G$. Since
+$G_\alpha^k = \sum_i \lambda_i^k v_i v_i^{\top}$ in the notation above, we
+have $\norm{\varepsilon^{(k)}} \le \sigma(G_\alpha)^k
+\norm{\varepsilon^{(0)}}$, with equality when $\varepsilon^{(0)}$ is an
+eigenvector of an eigenvalue of largest absolute value. So our goal is to
+choose $\alpha$ to achieve
+\[
+  \min_{\alpha} \sigma(G_\alpha) .
+\]
+
+\begin{claim}\label{L14:claim:optimal}
+The step size $\alpha = \dfrac{2}{M + m}$ is optimal: it minimizes
+$\sigma(G_\alpha)$ over all real $\alpha$, and
+$\sigma(G_{2/(M+m)}) = \dfrac{M - m}{M + m}$.
+\end{claim}
+
+The eigenvalues of $G_\alpha$ come from those of $A$: we have
+$Ax = \lambda_A x$ if and only if $G_\alpha x = (1 - \alpha \lambda_A) x$.
+More generally, the following holds.
+
+\begin{fact}[spectral mapping]\label{L14:fact:poly}
+Let $G$ be a symmetric matrix and $Q(z)$ a polynomial. If
+$\lambda \in \lambda(G)$, then $Q(\lambda) \in \lambda(Q(G))$, with the
+same eigenvector; \added{and every eigenvalue of $Q(G)$ arises in this way:
+$\lambda(Q(G)) = Q(\lambda(G))$, counted with multiplicity. The converse,
+that $Q(\lambda) \in \lambda(Q(G))$ implies $\lambda \in \lambda(G)$,
+holds when $Q$ is one-to-one, for example when $Q(z) = 1 - \alpha z$ with
+$\alpha \neq 0$.}
+\end{fact}
+
+Indeed, if $G = \sum_i \lambda_i v_i v_i^{\top}$, then
+$Q(G) = \sum_i Q(\lambda_i)\, v_i v_i^{\top}$.
+
+\begin{proof}[Proof of \cref{L14:claim:optimal}]
+Here $Q(z) = 1 - \alpha z$, so the eigenvalues of $G_\alpha$ are the
+numbers $1 - \alpha \lambda$ with $\lambda \in \lambda(A)$, and
+$m, M \in \lambda(A) \subseteq [m, M]$. For $\alpha = 2/(M + m) > 0$, the
+map $\lambda \mapsto 1 - \alpha \lambda$ is decreasing, so
+\begin{align*}
+  \lmax(G_\alpha) &= 1 - \alpha m
+    = 1 - \frac{2m}{M + m} = \frac{M - m}{M + m}, \\
+  \lmin(G_\alpha) &= 1 - \alpha M = 1 - \frac{2M}{M + m} = \frac{m - M}{M + m}
+    = -\frac{M - m}{M + m} .
+\end{align*}
+Thus
+\[
+  \sigma(G_\alpha) = \frac{M - m}{M + m} .
+\]
+\added{For any other real $\alpha$, we have
+$\sigma(G_\alpha) \ge \max\{\abs{1 - \alpha m}, \abs{1 - \alpha M}\}$. If
+$\alpha < 2/(M + m)$, then $1 - \alpha m > (M - m)/(M + m)$; if
+$\alpha > 2/(M + m)$, then $\alpha M - 1 > (M - m)/(M + m)$. In both cases
+$\sigma(G_\alpha) > (M - m)/(M + m)$.}
+\end{proof}
+
+\begin{definition}\label{L14:def:condition}
+The \emph{condition number} of a symmetric positive definite matrix $A$
+is
+\[
+  \kappa(A) \coloneqq \frac{M_A}{m_A} = \frac{\lmax(A)}{\lmin(A)} .
+\]
+\end{definition}
+
+Then, for $\alpha = 2/(M + m)$,
+\[
+  \sigma(G_\alpha) = \frac{M - m}{M + m}
+  = \frac{\frac{M}{m} - \frac{m}{m}}{\frac{M}{m} + \frac{m}{m}}
+  = \frac{\kappa(A) - 1}{\kappa(A) + 1} .
+\]
+Set $\kappa = \kappa(A)$ and $\sigma = \sigma(G_\alpha)$. Since
+$\kappa \ge 1$,
+\[
+  \sigma = 1 - \frac{2}{\kappa + 1} \mathrel{\added{\le}} 1 - \frac{1}{\kappa} .
+\]
+After $\kappa$ iterations (more precisely, $\lceil \kappa \rceil$), the
+error has been multiplied by at most
+\[
+  \Bigl(1 - \frac{1}{\kappa}\Bigr)^{\kappa} \mathrel{\added{\le}} \frac{1}{e} .
+\]
+Since $e > 2$, we need at most $\lceil \kappa \rceil$ iterations per bit
+of accuracy.
+
+\begin{remark}
+\added{The bound $\sigma \le 1 - 1/\kappa$ loses a factor of about $2$:
+we have $\sigma = 1 - 2/(\kappa + 1) \approx 1 - 2/\kappa$ for large
+$\kappa$, and $\sigma \le e^{-2/(\kappa + 1)}$. So after $\kappa$
+iterations the error has been multiplied by at most
+$e^{-2\kappa/(\kappa + 1)} \approx e^{-2}$, and already
+$(\kappa + 1)(\ln 2)/2$ iterations halve the error.}
+\end{remark}
+
+\begin{example}\label{L14:ex:path}
+Let $A = L(P_n)$ be the Laplacian of the path $P_n$ with $n \ge 3$
+vertices and unit weights. \added{This matrix is singular, since
+$A\one = 0$, so we work on the vectors orthogonal to $\one$. If
+$b \perp \one$ and $u^{(0)} \perp \one$, then every iterate is orthogonal
+to $\one$, because $\one^{\top} A = 0$, and so is the error if we take
+the solution $\bar{u} \perp \one$; on this subspace the eigenvalues of
+$A$ are $\lambda_2 \le \dots \le \lambda_n$, so the analysis above applies
+with $m = \lambda_2$, $M = \lambda_n$ and $\kappa = \lambda_n / \lambda_2$.
+By \cref{ch:L09}, $4/n^2 \le \lambda_2 \le 12/n^2$. Moreover
+$2 \le \lambda_n \le 4$: the Rayleigh quotient of the second standard basis
+vector is $2$, and
+$x^{\top} A x = \sum_i (x_i - x_{i+1})^2
+\le 2 \sum_i (x_i^2 + x_{i+1}^2) \le 4 \norm{x}^2$. Hence
+$n^2 / 6 \le \kappa \le n^2$.} So $\kappa(A) = \Theta(n^2)$, and the
+extrapolated method needs $\Theta(n^2)$ iterations per bit. \added{It does
+need that many: if $\varepsilon^{(0)}$ is an eigenvector of $\lambda_2$,
+then $\varepsilon^{(k)} = (1 - \alpha \lambda_2)^k \varepsilon^{(0)}
+= \sigma^k \varepsilon^{(0)}$, and
+$\sigma^k \ge 1 - 2k/(\kappa + 1) > 1/2$ for $k < (\kappa + 1)/4$, so
+halving this error takes at least $(\kappa + 1)/4 \ge n^2/24$
+iterations.}
+\end{example}
+
+\subsection{Polynomial acceleration}\label{L14:sec:polyacc}
+
+Assume that $A$ is symmetric positive definite (SPD) and $A\bar{x} = b$.
+Richardson's method computes
+\[
+  x^{(m+1)} = G x^{(m)} + b, \qquad G = I - A, \qquad
+  \varepsilon^{(m)} = x^{(m)} - \bar{x} = G^m \varepsilon^{(0)} .
+\]
+Everything below applies equally to the extrapolated method, with $A$ and
+$b$ replaced by $\alpha A$ and $\alpha b$.
+
+The idea is to use all previous iterates $x^{(i)}$, not only the last one:
+\begin{itemize}
+  \item compute $x^{(0)}, \dots, x^{(n)}$;
+  \item pick $\alpha_0, \dots, \alpha_n \in \R$ such that
+  $\sum_{i=0}^{n} \alpha_i = 1$;
+  \item return $u^{(n)} = \sum_{i=0}^{n} \alpha_i x^{(i)}$.
+\end{itemize}
+To see how to pick the $\alpha_i$, we look at the error.
+
+\begin{definition}\label{L14:def:errortilde}
+The error of $u^{(n)}$ is $\tilde{\varepsilon}^{(n)} = u^{(n)} - \bar{x}$,
+and its \emph{error polynomial} is
+\[
+  Q_n(z) = \alpha_0 + \alpha_1 z + \cdots + \alpha_{\added{n}} z^{\added{n}} .
+\]
+\end{definition}
+
+Since $\sum_i \alpha_i = 1$,
+\begin{align*}
+  \tilde{\varepsilon}^{(n)}
+  &= \sum_{i=0}^{\added{n}} \alpha_i x^{(i)} - \bar{x}
+   = \sum_{i=0}^{\added{n}} \alpha_i \bigl(x^{(i)} - \bar{x}\bigr) \\
+  &= \sum_{i=0}^{\added{n}} \alpha_i \varepsilon^{(i)}
+   = \sum_{i=0}^{\added{n}} \alpha_i G^i \varepsilon^{(0)}
+   = Q_n(G)\, \varepsilon^{(0)} .
+\end{align*}
+The condition $\sum_i \alpha_i = 1$ says $Q_n(1) = 1$. So the possible
+error polynomials are exactly the polynomials of degree at most $n$ with
+value $1$ at $1$.
+
+Our goal is, for each $n$, to pick such a $Q_n(z)$ achieving
+\[
+  \min \sigma\bigl(Q_n(G)\bigr).
+\]
+By \cref{L14:fact:poly},
+\[
+  \lambda\bigl(Q_n(G)\bigr) = Q_n\bigl(\lambda(G)\bigr),
+\]
+so $\sigma(Q_n(G)) = \max_{\lambda \in \lambda(G)} \abs{Q_n(\lambda)}$,
+and $\norm{\tilde{\varepsilon}^{(n)}} \le \sigma(Q_n(G))
+\norm{\varepsilon^{(0)}}$ because $Q_n(G)$ is symmetric.
+
+\subsection{Chebyshev polynomials and acceleration}\label{L14:sec:chebyshev}
+
+\begin{definition}[Chebyshev polynomials]\label{L14:def:chebyshev}
+The \emph{Chebyshev polynomials} $T_0, T_1, T_2, \dots$ are defined by
+\begin{gather*}
+  T_0(w) = 1, \qquad T_1(w) = w, \\
+  T_{n+1}(w) = 2w\, T_n(w) - T_{n-1}(w) \qquad (n \ge 1).
+\end{gather*}
+\end{definition}
+
+\begin{example}\label{L14:ex:cheb}
+\begin{align*}
+  T_2(w) &= 2w \cdot w - 1 = 2w^2 - 1, \\
+  T_3(w) &= 2w(2w^2 - 1) - w = 4w^3 - 2w - w = 4w^3 - 3w .
+\end{align*}
+\end{example}
+
+By induction, $T_n$ has degree $n$.
+
+\begin{claim}\label{L14:claim:minusone}
+For every $n \ge 0$, $T_n(1) = 1$ and $T_n(-1) = (-1)^n$. In particular,
+the coefficients of $T_n$ sum to $1$.
+\end{claim}
+
+\begin{proof}
+\added{Both hold for $n = 0, 1$. If they hold for $n - 1$ and $n$, then
+$T_{n+1}(1) = 2 - 1 = 1$ and
+$T_{n+1}(-1) = -2(-1)^n - (-1)^{n-1} = (-1)^{n+1}$.}
+\end{proof}
+
+\begin{theorem}\label{L14:thm:closedform}
+For every real number $w$ and every $n \ge 0$,
+\[
+  T_n(w) = \frac{1}{2}\Bigl[\bigl(w + \sqrt{w^2 - 1}\bigr)^n
+    + \bigl(w + \sqrt{w^2 - 1}\bigr)^{-n}\Bigr],
+\]
+where for $\abs{w} < 1$ the square root denotes $i \sqrt{1 - w^2}$.
+\end{theorem}
+
+The number $w + \sqrt{w^2 - 1}$ is never $0$, since its product with
+$w - \sqrt{w^2 - 1}$ is $1$.
+
+\begin{homework}\label{L14:hw:closedform}
+Prove \cref{L14:thm:closedform}.
+\end{homework}
+
+The graph of $T_6$ on $[-1, 1]$ oscillates between $-1$ and $1$, and
+$T_6$ grows quickly outside this interval:
+\begin{center}
+\begin{tikzpicture}[scale=1.5]
+  \draw (-1,-1) rectangle (1,1);
+  \draw[->] (-1.25,0) -- (1.3,0);
+  \draw[->] (0,-1.15) -- (0,1.25);
+  \node[below left] at (-1,0) {\footnotesize $-1$};
+  \node[below right] at (1,0) {\footnotesize $1$};
+  \node[above left] at (0,1) {\footnotesize $1$};
+  \node[below right] at (0,-1) {\footnotesize $-1$};
+  \begin{scope}
+    \clip (-1.3,-1.2) rectangle (1.3,1.45);
+    \draw[gray, thick, smooth] plot[domain=-1.04:1.04, samples=241]
+      (\x, {32*(\x*\x)^3 - 48*(\x*\x)^2 + 18*(\x*\x) - 1});
+  \end{scope}
+  \node at (-1.75,1.2) {$T_6(w)$};
+\end{tikzpicture}
+\end{center}
+
+\begin{theorem}\label{L14:thm:minimax}
+Let $d > 1$ and $n \ge 1$, and let $H_n(w) = T_n(w) / T_n(d)$. Then
+\begin{enumerate}
+  \item $\displaystyle \max_{-1 \le w \le 1} \abs{H_n(w)} = \frac{1}{T_n(d)}$;
+  \item $H_n$ is the minimum such polynomial: every polynomial $p$ of
+  degree at most $n$ with $p(d) = 1$ satisfies
+  $\max_{-1 \le w \le 1} \abs{p(w)} \ge 1 / T_n(d)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\added{By \cref{L14:thm:closedform}, $T_n(d) = (y^n + y^{-n})/2 \ge 1$ with
+$y = d + \sqrt{d^2 - 1} > 1$. For $w = \cos\theta$ we have
+$w + \sqrt{w^2 - 1} = \cos\theta + i \sin\theta = e^{i\theta}$, so
+\cref{L14:thm:closedform} gives $T_n(\cos\theta) = \cos(n\theta)$. Hence
+$\abs{T_n(w)} \le 1$ on $[-1, 1]$, and at the $n + 1$ points
+$w_k = \cos(k\pi/n)$, $k = 0, \dots, n$, we have $T_n(w_k) = (-1)^k$. This
+proves part~1.}
+
+\added{For part~2, suppose that $p$ has degree at most $n$, $p(d) = 1$, and
+$\abs{p(w)} < 1/T_n(d)$ on $[-1, 1]$. Then $R = H_n - p$ has degree at
+most $n$, and $R(w_k)$ has the sign of $(-1)^k$, because
+$\abs{H_n(w_k)} = 1/T_n(d) > \abs{p(w_k)}$. So $R$ has a root in each of
+the $n$ intervals $(w_{k+1}, w_k)$, and also the root $d > 1$. A nonzero
+polynomial of degree at most $n$ has at most $n$ roots, so $R = 0$, which
+contradicts $R(w_0) > 0$.}
+\end{proof}
+
+\subsection{Chebyshev plus extrapolated method}\label{L14:sec:chebextrap}
+
+Let $A$ be SPD with condition number $\kappa = \kappa(A)$
+\added{$> 1$}, and let
+\[
+  \gamma = \frac{\kappa - 1}{\kappa + 1} = \frac{M - m}{M + m} \in (0, 1) .
+\]
+We apply polynomial acceleration to the extrapolated method with
+$\alpha = 2/(M + m)$, so from now on $G = G_\alpha = I - \alpha A$. By the
+proof of \cref{L14:claim:optimal}, the eigenvalues of $G$ lie in
+$[-\gamma, \gamma]$, and $\pm\gamma$ are eigenvalues:
+\begin{center}
+\begin{tikzpicture}[scale=2.2]
+  \draw (-1,0) -- (1,0);
+  \draw (-1,-0.12) -- (-1,0.12) (1,-0.12) -- (1,0.12);
+  \draw (-0.62,-0.07) -- (-0.62,0.07) (0.62,-0.07) -- (0.62,0.07);
+  \foreach \t in {-0.48,-0.33,-0.25,-0.1,0.0,0.12,0.2,0.33,0.45} {
+    \draw (\t,-0.05) -- (\t,0.05);
+  }
+  \node[below] at (-1,-0.12) {\footnotesize $-1$};
+  \node[below] at (1,-0.12) {\footnotesize $1$};
+  \node[below] at (-0.62,-0.07) {\footnotesize $-\gamma$};
+  \node[below] at (0.62,-0.07) {\footnotesize $\gamma$};
+  \draw[->] (1.25,0.35) node[right] {\footnotesize eigenvalues of $G$}
+    to[bend right=25] (0.05,0.08);
+\end{tikzpicture}
+\end{center}
+
+For our polynomial acceleration we use
+\[
+  \tilde{T}_n(x) = \frac{T_n(x/\gamma)}{T_n(1/\gamma)} ,
+\]
+which is well defined because $T_n(1/\gamma) \ge 1$ by the proof of
+\cref{L14:thm:minimax}. Since $\tilde{T}_n(1) = 1$, the coefficients of
+$\tilde{T}_n$ sum to $1$, so $\tilde{T}_n$ is a valid error polynomial of
+degree $n$. Let
+\[
+  \tau = \frac{1}{T_n(1/\gamma)} .
+\]
+On $[-\gamma, \gamma]$, the graph of $\tilde{T}_n$ stays between $-\tau$
+and $\tau$:
+\begin{center}
+\begin{tikzpicture}[scale=1.8]
+  \draw (-1,-1) rectangle (1,1);
+  \draw (-0.6,-0.45) rectangle (0.6,0.45);
+  \draw (-1.3,0) -- (1.3,0);
+  \node[below left] at (-1,0) {\footnotesize $-1$};
+  \node[below right] at (1,0) {\footnotesize $1$};
+  \node[below left] at (-0.6,0) {\footnotesize $-\gamma$};
+  \node[below right] at (0.6,0) {\footnotesize $\gamma$};
+  \draw[gray, thick, smooth] plot[domain=-0.6:0.6, samples=121]
+    (\x, {0.45*cos(4*acos(\x/0.6))});
+  \draw[gray, thick] (0.6,0.45) .. controls (0.75,0.62) and (0.9,0.85)
+    .. (1,1) .. controls (1.07,1.08) and (1.12,1.18) .. (1.2,1.3);
+  \draw[gray, thick] (-0.6,0.45) .. controls (-0.75,0.62) and (-0.9,0.85)
+    .. (-1,1) .. controls (-1.07,1.08) and (-1.12,1.18) .. (-1.2,1.3);
+  \draw[<-] (0.63,0.45) to[bend left=10] (1.25,0.55)
+    node[right] {$\tau = 1/T_n(1/\gamma)$};
+\end{tikzpicture}
+\end{center}
+(The picture is not to scale: $\tau$ is tiny for large $n$.) Since
+$\abs{\lambda(G)} \le \gamma$, part~1 of \cref{L14:thm:minimax} gives
+$\abs{\lambda(\tilde{T}_n(G))} \mathrel{\added{\le}} \tau$, that is,
+$\sigma(\tilde{T}_n(G)) \le \tau$. \added{In fact equality holds, since
+$\gamma$ is an eigenvalue of $G$ and $\tilde{T}_n(\gamma) = \tau$.}
+
+Our goal is now to bound $T_n(1/\gamma)$ from below. We have
+\[
+  \frac{1}{\gamma} = \frac{\kappa + 1}{\kappa - 1} = 1 + \frac{2}{\kappa - 1}
+  = 1 + 2\mu, \qquad \text{where } \mu = \frac{1}{\kappa - 1} .
+\]
+For $x \ge 1$, \cref{L14:thm:closedform} gives
+\begin{align*}
+  T_n(x) &= \frac{1}{2}\Bigl[\bigl(x + \sqrt{x^2 - 1}\bigr)^n
+            + \bigl(x + \sqrt{x^2 - 1}\bigr)^{-n}\Bigr] \\
+         &\ge \frac{1}{2}\bigl(x + \sqrt{x^2 - 1}\bigr)^n ,
+\end{align*}
+since the second term is positive. So
+\begin{align}
+  T_n(1 + 2\mu) &\ge \frac{1}{2}\Bigl(1 + 2\mu + \sqrt{(1 + 2\mu)^2 - 1}\Bigr)^n \notag \\
+  &= \frac{1}{2}\Bigl(1 + 2\mu + 2\sqrt{\mu(\mu + 1)}\Bigr)^n \notag \\
+  &= \frac{1}{2}\bigl(\sqrt{\mu} + \sqrt{\mu + 1}\bigr)^{2n} . \tag{$*$}\label{L14:eq:star}
+\end{align}
+Since $\mu = 1/(\kappa - 1)$ and $\mu + 1 = \kappa/(\kappa - 1)$,
+\[
+  \bigl(\sqrt{\mu} + \sqrt{\mu + 1}\bigr)^2
+  = \Bigl(\frac{1}{\sqrt{\kappa - 1}} + \frac{\sqrt{\kappa}}{\sqrt{\kappa - 1}}\Bigr)^2
+  = \frac{(1 + \sqrt{\kappa})^2}{\kappa - 1}
+  = \frac{\sqrt{\kappa} + 1}{\sqrt{\kappa} - 1} .
+\]
+Thus the right-hand side of \eqref{L14:eq:star} equals
+$\frac{1}{2}\bigl(\frac{\sqrt{\kappa} + 1}{\sqrt{\kappa} - 1}\bigr)^n$, and
+finally
+\[
+  T_n(1/\gamma) \ge \frac{1}{2}\Bigl(\frac{\sqrt{\kappa} + 1}{\sqrt{\kappa} - 1}\Bigr)^n,
+  \qquad\text{or}\qquad
+  \tau \le 2\Bigl(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\Bigr)^n .
+\]
+
+\begin{theorem}\label{L14:thm:rate}
+Let $A$ be SPD with $\kappa = \kappa(A) > 1$, and let
+\[
+  \rho = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}
+  = 1 - \frac{2}{\sqrt{\kappa} + 1} .
+\]
+The extrapolated method with Chebyshev acceleration ($\alpha = 2/(M + m)$
+and $Q_n = \tilde{T}_n$) satisfies
+$\norm{\tilde{\varepsilon}^{(n)}} \le \sigma(\tilde{T}_n(G))\,
+\norm{\varepsilon^{(0)}}$ and
+\[
+  \added{\rho^n \le{}} \sigma\bigl(\tilde{T}_n(G)\bigr) \le 2 \rho^n .
+\]
+In this sense, the convergence rate $1 - \rho$ of extrapolated Chebyshev
+is $\Theta(1/\sqrt{\kappa})$.
+\end{theorem}
+
+\begin{proof}
+The first inequality and the upper bound were shown above.
+\added{For the lower bound, $\sigma(\tilde{T}_n(G)) = \tau$, and for
+$x \ge 1$ \cref{L14:thm:closedform} gives
+$T_n(x) \le (x + \sqrt{x^2 - 1})^n$; with $x = 1/\gamma$ this is
+$\bigl(\frac{\sqrt{\kappa} + 1}{\sqrt{\kappa} - 1}\bigr)^n$ by the
+computation above, so $\tau \ge \rho^n$.}
+\end{proof}
+
+Since $2\rho^n \le 2 e^{-2n/(\sqrt{\kappa} + 1)}$, Chebyshev acceleration
+needs only $O(\sqrt{\kappa})$ iterations per bit, against $O(\kappa)$ for
+the extrapolated method alone.
+
+Back to $P_n$: by \cref{L14:ex:path}, $\kappa(L(P_n)) = \Theta(n^2)$.
+Therefore the convergence rate of Chebyshev acceleration is $\Theta(1/n)$:
+$O(n)$ iterations per bit.
+
+\begin{remark}
+Up to constant factors, this is optimal for a multi-term recurrence,
+since such a method performs only local operations: each iteration
+multiplies by $A$ once, and on $P_n$ this moves information along one
+edge. So after $k$ iterations from $u^{(0)} = 0$, the iterate at a vertex depends only on the
+entries of $b$ within distance $k$ of that vertex, and $\Omega(n)$
+iterations are needed before the iterate at one end of the path can
+depend on the entries of $b$ at the other end.
+\end{remark}
+
+\subsection{From polynomial recurrence to iterative algorithm}\label{L14:sec:recurrence}
+
+Computing $u^{(n)} = \sum_i \alpha_i x^{(i)}$ directly would require
+storing all iterates. A three-term recurrence for the polynomials avoids
+this. Consider polynomials defined by
+\begin{align*}
+  Q_0(x) &= 1, \\
+  Q_1(x) &= \added{\alpha_0} x + \added{\beta_0}, & \added{\alpha_0 + \beta_0} &= 1, \\
+  Q_{n+1}(x) &= \alpha_n x\, Q_n(x) + \beta_n Q_{n-1}(x), & \alpha_n + \beta_n &= 1
+  \qquad (n \ge 1).
+\end{align*}
+By induction, each $Q_n$ has degree at most $n$ and $Q_n(1) = 1$, so it is
+a valid error polynomial.
+
+\begin{algorithm}[iterative algorithm]\label{L14:alg:iterative}
+Given $u^{(0)}$, set
+\[
+  \added{u^{(1)} = \alpha_0\bigl(G u^{(0)} + b\bigr) + \beta_0 u^{(0)}} ,
+\]
+and for $n \ge 1$,
+\[
+  u^{(n+1)} = \alpha_n\bigl(G u^{(n)} + b\bigr) + \beta_n u^{(n-1)} .
+\]
+(For the extrapolated method, $G = G_\alpha$ and $b$ is replaced by
+$\alpha b$.)
+\end{algorithm}
+
+Each step costs one multiplication by $G$, that is, $O(w(A))$ operations,
+and uses only the two previous iterates.
+
+\begin{proposition}\label{L14:prop:recurrence}
+Let $A\bar{u} = b$ and $\varepsilon^{(n)} = u^{(n)} - \bar{u}$ for the
+iterates of \cref{L14:alg:iterative}. Then
+$\varepsilon^{(n)} = Q_n(G)\, \varepsilon^{(0)}$ for every $n \ge 0$.
+\end{proposition}
+
+\begin{proof}
+We induct on $n$, using $G\bar{u} = \bar{u} - A\bar{u} = \bar{u} - b$ and
+$\alpha_n + \beta_n = 1$. The case $n = 0$ is trivial. \added{For $n = 1$,
+\[
+  \varepsilon^{(1)} = \alpha_0 \bigl(G u^{(0)} - G\bar{u}\bigr)
+  + \beta_0 \bigl(u^{(0)} - \bar{u}\bigr)
+  = \bigl(\alpha_0 G + \beta_0 I\bigr) \varepsilon^{(0)}
+  = Q_1(G)\, \varepsilon^{(0)} .
+\]}%
+Suppose the claim holds for $n - 1$ and $n$. Then
+\begin{align*}
+  Q_{n+1}(G)\, \varepsilon^{(0)}
+  &= \bigl[\alpha_n G\, Q_n(G) + \beta_n Q_{n-1}(G)\bigr] \varepsilon^{(0)} \\
+  &= \alpha_n G\bigl(\varepsilon^{(n)}\bigr) + \beta_n\bigl(\varepsilon^{(n-1)}\bigr) \\
+  &= \alpha_n G\bigl(u^{(n)} - \bar{u}\bigr) + \beta_n\bigl(u^{(n-1)} - \bar{u}\bigr) \\
+  &= \alpha_n\bigl(G u^{(n)} - \bar{u} + b\bigr) + \beta_n u^{(n-1)} - \beta_n \bar{u} \\
+  &= \alpha_n\bigl(G u^{(n)} + b\bigr) + \beta_n u^{(n-1)} - \bar{u} \\
+  &= u^{(n+1)} - \bar{u} = \varepsilon^{(n+1)} . \qedhere
+\end{align*}
+\end{proof}
+
+\begin{remark}
+\added{The polynomials $\tilde{T}_n$ of Section~\ref{L14:sec:chebextrap} fit this
+scheme. By the recurrence of \cref{L14:def:chebyshev} at $x/\gamma$,
+$\tilde{T}_{n+1}(x) = \alpha_n x\, \tilde{T}_n(x) + \beta_n
+\tilde{T}_{n-1}(x)$ for $n \ge 1$, with
+\[
+  \alpha_n = \frac{2\, T_n(1/\gamma)}{\gamma\, T_{n+1}(1/\gamma)}, \qquad
+  \beta_n = -\frac{T_{n-1}(1/\gamma)}{T_{n+1}(1/\gamma)} ,
+\]
+and $\alpha_n + \beta_n = 1$ by the same recurrence at $1/\gamma$; also
+$\tilde{T}_1(x) = x$, so $\alpha_0 = 1$ and $\beta_0 = 0$. So the
+Chebyshev-accelerated method runs as \cref{L14:alg:iterative}, with
+$O(w(A))$ work per step.}
+\end{remark}

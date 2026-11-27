@@ -1,0 +1,476 @@
+\section{Counting Spanning Trees (Matrix-Tree Theorem)}\label{ch:L27}
+\chaptersource{Lecture of April 10, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture counts spanning trees with determinants. We work with directed
+graphs, define divergent and convergent spanning trees and the indegree
+matrix, and prove the matrix-tree theorem: the number of divergent
+spanning trees rooted at $r$ is the determinant of the indegree matrix with
+row and column $r$ removed. The proof expands this determinant column by
+column into subgraphs with one edge into each vertex. For undirected graphs
+the theorem counts spanning trees with the Laplacian of \cref{ch:L02}, and
+with the matrix determinant lemma it shows that the probability that an
+edge lies in a random spanning tree is its effective resistance.
+
+\subsection{Random spanning tree}\label{L27:sec:random}
+
+Let $G = (V, E)$ be a graph. We study three questions:
+\begin{enumerate}
+  \item the number of spanning trees (STs) of $G$;
+  \item for an edge $e$, the probability $\Pr[e \in \text{random ST of } G]$;
+  \item a fast algorithm to find a random ST.
+\end{enumerate}
+
+\begin{definition}\label{L27:def:randomst}
+A \emph{random ST} of $G$ is a spanning tree chosen uniformly at random
+from all spanning trees of $G$.
+\end{definition}
+
+The algorithms and results are for directed graphs, and we view undirected
+graphs as a special case (\cref{L27:sec:undirected}). Thus, until
+\cref{L27:sec:undirected}, $G = (V, E)$ is a directed graph on
+$V = \{ v_1, \dots, v_n \}$, also written $\{ 1, \dots, n \}$, with
+multiple edges allowed and \added{no self-loops}.
+
+\begin{definition}\label{L27:def:divergent}
+A spanning subgraph $H \subseteq G$ is a \emph{divergent ST} with root $r$
+if
+\begin{enumerate}
+  \item $r$ can reach all of $V(G)$ in $H$;
+  \item $\operatorname{indeg}_H(v) = 1$ for $v \ne r$;
+  \item $\operatorname{indeg}_H(r) = 0$.
+\end{enumerate}
+It is a \emph{convergent ST} with root $r$ if
+\begin{enumerate}
+  \item all of $V(G)$ can reach $r$ in $H$;
+  \item $\operatorname{outdeg}_H(v) = 1$ for $v \ne r$;
+  \item $\operatorname{outdeg}_H(r) = 0$.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}\label{L27:def:indegmatrix}
+The \emph{indegree matrix} of $G$ is the $n \times n$ matrix $D = D_G$ with
+\[
+  D(i, j) =
+  \begin{cases}
+    \operatorname{indeg}(i) & \text{if } i = j , \\
+    -k , \text{ where } k \text{ is the number of edges from } i \text{ to } j ,
+    & \text{if } i \ne j .
+  \end{cases}
+\]
+For $r \in V$, let $D_{r,r}$ be $D$ with its $r$th row and column removed.
+\end{definition}
+
+Since $G$ has no self-loops, the column sums of $D$ are zero: column $j$
+contains $\operatorname{indeg}(j)$ on the diagonal and $-1$ for each edge
+into $j$ from another vertex. If $G$ is undirected, viewed as a directed
+graph as in \cref{L27:sec:undirected}, then $D_G = L_G$.
+
+\begin{remark}
+\added{The hypothesis that $G$ has no self-loops is needed. For the graph
+with vertices $r, v$ and edges $r \to v$ and $v \to v$, the loop counts in
+$\operatorname{indeg}(v)$, so $\det(D_{r,r}) = 2$, while $G$ has only one
+divergent spanning tree rooted at $r$.}
+\end{remark}
+
+\begin{lemma}\label{L27:lem:tree}
+Let $r \in V$. Then $G$ is a divergent tree with root $r$ if and only if
+\begin{enumerate}
+  \item $D(i, i) =
+  \begin{cases} 0 & \text{if } i = r , \\ 1 & \text{otherwise;} \end{cases}$
+  \item $\det(D_{r,r}) = 1$.
+\end{enumerate}
+Moreover, if (1) holds and $G$ is not a divergent tree with root $r$, then
+$\det(D_{r,r}) = 0$.
+\end{lemma}
+
+\begin{proof}
+($\Rightarrow$) Condition (1) holds because $D(i, i)$ is the indegree of
+$i$. For (2), order the vertices by their distance from $r$ in $G$. Each
+vertex other than $r$ then comes after its parent, the tail of its unique
+in-edge, so $D(i, j) \ne 0$ with $i \ne j$ only if $i$ precedes $j$.
+Applying the same permutation to the rows and to the columns, which does
+not change determinants of principal submatrices, $D$ becomes upper
+triangular with $D(i, i) = 1$ for $i \ne r$. Thus $D_{r,r}$ is upper
+triangular with ones on the diagonal, and $\det(D_{r,r}) = 1$.
+
+For example, for the divergent tree with root $v_1$ below, $D(G)$ is
+already upper triangular:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,baseline=(c.base),
+    v/.style={circle,fill,inner sep=1.2pt}]
+  \node (c) at (-1.0,-0.6) {$G =$};
+  \node[v,label=right:$v_1$] (1) at (0.4,0.4) {};
+  \node[v,label=left:$v_2$] (2) at (-0.1,-0.4) {};
+  \node[v,label=right:$v_3$] (3) at (0.9,-0.4) {};
+  \node[v,label=left:$v_4$] (4) at (0.5,-1.2) {};
+  \node[v,label=right:$v_5$] (5) at (1.3,-1.2) {};
+  \draw[->] (1) -- (2);
+  \draw[->] (1) -- (3);
+  \draw[->] (3) -- (4);
+  \draw[->] (3) -- (5);
+\end{tikzpicture}
+\qquad
+$D(G) = \begin{array}{c|ccccc|}
+  \multicolumn{1}{c}{} & 1 & 2 & 3 & 4 & \multicolumn{1}{c}{5} \\
+  \cline{2-6}
+  1 & 0 & -1 & -1 & 0 & 0 \\
+  2 & 0 & 1 & 0 & 0 & 0 \\
+  3 & 0 & 0 & 1 & -1 & -1 \\
+  4 & 0 & 0 & 0 & 1 & 0 \\
+  5 & 0 & 0 & 0 & 0 & 1 \\
+  \cline{2-6}
+\end{array}$
+\end{center}
+
+($\Leftarrow$ and the last statement) Suppose that (1) holds, that is,
+$G$ has indegree $1$ at every vertex other than $r$ and indegree $0$ at
+$r$, but $G$ is not a divergent tree with root $r$. We show that
+$\det(D_{r,r}) = 0$.
+\begin{enumerate}
+  \item There is a vertex $v$ that $r$ cannot reach, since otherwise $G$
+  would be a divergent tree with root $r$.
+  \item Follow the unique in-edges backward from $v$. This never reaches
+  $r$, since $r$ cannot reach $v$, so it eventually repeats a vertex.
+  Thus $G$ contains a cycle $C$ with $r \notin C$, and each vertex of $C$
+  has its unique in-edge from $C$.
+  \item Thus $D$ is reducible. Order the vertices so that those of $C$ come
+  last. No edge enters $C$ from outside, so $D(i, j) = 0$ for $i \notin C$
+  and $j \in C$, and
+  \[
+    D = \begin{array}{c|c|c|}
+      \multicolumn{1}{c}{} & \multicolumn{1}{c}{V \setminus C}
+        & \multicolumn{1}{c}{C} \\
+      \cline{2-3}
+      V \setminus C & \;*\; & 0 \\
+      \cline{2-3}
+      C & \added{\;*\;} & D(C) \\
+      \cline{2-3}
+    \end{array} ,
+  \]
+  where $D(C)$ is the principal submatrix of $D$ on $C$. \added{The block
+  with rows in $C$ and columns outside $C$ need not be zero, since vertices
+  of $C$ may have edges leaving $C$; so $D$ is block lower triangular.}
+  \item Each column of $D(C)$ contains a $1$ on the diagonal and a single
+  $-1$, from the in-edge inside $C$. Since $D(C)$ has zero column sums,
+  $\one^{\top} D(C) = 0$ and $\det(D(C)) = 0$.
+  \item Since $r \notin C$, the matrix $D_{r,r}$ is still block lower
+  triangular with the diagonal block $D(C)$, so
+  \added{$\det(D_{r,r}) = \det(*_{r,r}) \det(D(C)) = 0$}, where $*_{r,r}$ is
+  the upper-left block with row and column $r$ removed. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Main theorem}\label{L27:sec:main}
+
+\begin{theorem}[Matrix-tree theorem]\label{L27:thm:main}
+Let $G$ be a directed graph, with multiple edges allowed and
+\added{no self-loops}, and let $r \in V$. Then
+\[
+  \#\{ \text{divergent STs of } G \text{ rooted at } r \} = \det(D_{r,r}) .
+\]
+\end{theorem}
+
+\begin{proof}
+Without loss of generality $r = v_1$, after renaming the vertices. Recall
+that the column sums of $D$ are zero.
+
+Replace the first column of $D$ by $\chi_1 = (1, 0, \dots, 0)^{\top}$, and
+call the result $D^{\mathrm{new}}$. Expanding along the first column gives
+$\det(D^{\mathrm{new}}) = \det(D_{1,1})$.
+
+For $j \ge 2$, column $j$ of $D$ is the sum, over the edges $e$ from some
+$i$ into $j$, of the vector $\chi_j - \chi_i$. Since the determinant is
+linear in each column, we may expand column $2$ into subgraphs with a
+single edge into $v_2$, then expand each column $j \ge 3$ in the same way.
+This writes $\det(D^{\mathrm{new}})$ as a sum of $\det(M_H)$, one term for
+each subgraph $H$ that has exactly one edge into each of
+$v_2, \dots, v_n$ and no edge into $v_1$. Here $M_H$ is the indegree matrix
+of $H$ with its first column replaced by $\chi_1$, so
+$\det(M_H) = \det\bigl( (D_H)_{1,1} \bigr)$ by expanding along the first
+column. By \cref{L27:lem:tree}, applied
+to $H$,
+\[
+  \det M_H =
+  \begin{cases}
+    1 & \text{if } H \text{ is a divergent tree rooted at } v_1 , \\
+    0 & \text{otherwise.}
+  \end{cases}
+\]
+Every divergent ST rooted at $v_1$ is one of the subgraphs $H$, so summing
+gives $\det(D_{1,1}) = \det(D^{\mathrm{new}})$ = the number of divergent
+STs rooted at $v_1$.
+\end{proof}
+
+\begin{example}\label{L27:ex:expansion}
+Let $G$ have the vertices $1, 2, 3$ and the edges $1 \to 2$, $1 \to 3$,
+$3 \to 2$ and $2 \to 3$. Expanding column $2$ splits $G$ into $G_1$, which
+keeps the edge $1 \to 2$ into $v_2$, and $G_2$, which keeps $3 \to 2$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    v/.style={circle,draw,inner sep=1pt,font=\small}]
+  \begin{scope}
+    \node[v] (1) at (0,0.9) {1};
+    \node[v] (2) at (0.9,0.2) {2};
+    \node[v] (3) at (-0.5,-0.3) {3};
+    \draw[->] (1) to[bend left=35] (2);
+    \draw[->] (1) to[bend right=35] (3);
+    \draw[->] (3) to[bend left=20] (2);
+    \draw[->] (2) to[bend left=20] (3);
+    \node at (0.8,1.0) {$G$};
+  \end{scope}
+  \begin{scope}[xshift=3.2cm]
+    \node[v] (1) at (0,0.9) {1};
+    \node[v] (2) at (0.9,0.2) {2};
+    \node[v] (3) at (-0.5,-0.3) {3};
+    \draw[->] (1) to[bend left=35] (2);
+    \draw[->] (1) to[bend right=35] (3);
+    \draw[->] (2) to[bend left=20] (3);
+    \node at (0.8,1.0) {$G_1$};
+  \end{scope}
+  \begin{scope}[xshift=6.4cm]
+    \node[v] (1) at (0,0.9) {1};
+    \node[v] (2) at (0.9,0.2) {2};
+    \node[v] (3) at (-0.5,-0.3) {3};
+    \draw[->] (1) to[bend right=35] (3);
+    \draw[->] (3) to[bend left=20] (2);
+    \draw[->] (2) to[bend left=20] (3);
+    \node at (0.8,1.0) {$G_2$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+The matrices $D^{\mathrm{new}}$ of the three graphs are
+\[
+  G \colon \begin{pmatrix} 1 & -1 & -1 \\ 0 & 2 & -1 \\ 0 & -1 & 2 \end{pmatrix} ,
+  \qquad
+  G_1 \colon \begin{pmatrix} 1 & -1 & -1 \\ 0 & 1 & -1 \\ 0 & 0 & 2 \end{pmatrix} ,
+  \qquad
+  G_2 \colon \begin{pmatrix} 1 & 0 & -1 \\ 0 & 1 & -1 \\ 0 & -1 & 2 \end{pmatrix} ,
+\]
+and by linearity in column $2$,
+\[
+  \det
+  \begin{pmatrix} 1 & -1 & -1 \\ 0 & 2 & -1 \\ 0 & -1 & 2 \end{pmatrix}
+  = \det
+  \begin{pmatrix} 1 & -1 & -1 \\ 0 & 1 & -1 \\ 0 & 0 & 2 \end{pmatrix}
+  + \det
+  \begin{pmatrix} 1 & 0 & -1 \\ 0 & 1 & -1 \\ 0 & -1 & 2 \end{pmatrix} .
+\]
+Expanding column $3$ of each matrix in the same way gives:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    v/.style={circle,draw,inner sep=1pt,font=\small}]
+  \node at (-1.4,0.3) {$G_1 =$};
+  \begin{scope}
+    \node[v] (1) at (0,0.9) {1};
+    \node[v] (2) at (0.9,0.2) {2};
+    \node[v] (3) at (-0.5,-0.3) {3};
+    \draw[->] (1) to[bend left=35] (2);
+    \draw[->] (1) to[bend right=35] (3);
+    \draw[->] (2) to[bend left=20] (3);
+  \end{scope}
+  \draw[-{Implies},double distance=1.5pt] (1.4,0.3) -- (2.0,0.3);
+  \begin{scope}[xshift=3.0cm]
+    \node[v] (1) at (0,0.9) {1};
+    \node[v] (2) at (0.9,0.2) {2};
+    \node[v] (3) at (-0.5,-0.3) {3};
+    \draw[->] (1) to[bend left=35] (2);
+    \draw[->] (1) to[bend right=35] (3);
+  \end{scope}
+  \node at (4.5,0.3) {$+$};
+  \begin{scope}[xshift=5.6cm]
+    \node[v] (1) at (0,0.9) {1};
+    \node[v] (2) at (0.9,0.2) {2};
+    \node[v] (3) at (-0.5,-0.3) {3};
+    \draw[->] (1) to[bend left=35] (2);
+    \draw[->] (2) to[bend left=20] (3);
+  \end{scope}
+  \begin{scope}[yshift=-2.2cm]
+    \node at (-1.4,0.3) {$G_2 =$};
+    \begin{scope}
+      \node[v] (1) at (0,0.9) {1};
+      \node[v] (2) at (0.9,0.2) {2};
+      \node[v] (3) at (-0.5,-0.3) {3};
+      \draw[->] (1) to[bend right=35] (3);
+      \draw[->] (3) to[bend left=20] (2);
+      \draw[->] (2) to[bend left=20] (3);
+    \end{scope}
+    \draw[-{Implies},double distance=1.5pt] (1.4,0.3) -- (2.0,0.3);
+    \begin{scope}[xshift=3.0cm]
+      \node[v] (1) at (0,0.9) {1};
+      \node[v] (2) at (0.9,0.2) {2};
+      \node[v] (3) at (-0.5,-0.3) {3};
+      \draw[->] (1) to[bend right=35] (3);
+      \draw[->] (3) to[bend left=20] (2);
+    \end{scope}
+    \node at (4.5,0.3) {$+$};
+    \begin{scope}[xshift=5.6cm]
+      \node[v] (1) at (0,0.9) {1};
+      \node[v] (2) at (0.9,0.2) {2};
+      \node[v] (3) at (-0.5,-0.3) {3};
+      \draw[->] (3) to[bend left=20] (2);
+      \draw[->] (2) to[bend left=20] (3);
+    \end{scope}
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+Each of the four resulting matrices $M$ has $\det M = 1$ if its graph is a
+divergent tree rooted at $1$, and $\det M = 0$ otherwise. Three of the four
+graphs are divergent trees; the last, with the cycle $2 \to 3 \to 2$, is
+not. Accordingly, the determinants are $3 = 2 + 1$, and $G$ has three
+divergent STs rooted at $1$.
+\end{example}
+
+\subsection{The undirected case}\label{L27:sec:undirected}
+
+Let $G = (V, E)$ be an undirected graph without self-loops (multiple edges
+allowed). \added{We do not assume that $G$ is connected, because the proof
+of \cref{L27:thm:ue} applies the results below to $G \setminus e$.} Its
+\emph{directed version} is $G' = (V, E')$, where each edge
+$\{ i, j \} \in E$ gives the two edges $(i, j)$ and $(j, i)$ of $E'$. Then
+$D_{G'} = L_G$, the Laplacian of $G$.
+
+\begin{claim}\label{L27:claim:bijection}
+For all $r \in V$, $\#\mathrm{ST}(G) = \#\{\text{divergent STs of } G'
+\text{ rooted at } r\}$.
+\end{claim}
+
+\begin{proof}
+Consider the map $f \colon \mathrm{ST}(G) \to \{ \text{divergent STs of }
+G' \text{ rooted at } r \}$ that orients every edge of $T$ away from $r$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    v/.style={circle,draw,fill=white,inner sep=1.1pt}]
+  \begin{scope}
+    \node[v] (r) at (0,0) {};
+    \node[above right] at (0.02,0.02) {$r$};
+    \node[v] (x) at (-0.6,0.3) {};
+    \node[v] (a) at (0.75,0.1) {};
+    \node[v] (b) at (0.05,-0.75) {};
+    \node[v] (c) at (-1.05,0.65) {};
+    \node[v] (d) at (-0.3,0.9) {};
+    \node[v] (e) at (-1.05,-0.15) {};
+    \draw (r) -- (x); \draw (r) -- (a); \draw (r) -- (b);
+    \draw (x) -- (c); \draw (x) -- (d); \draw (x) -- (e);
+  \end{scope}
+  \draw[-{Implies},double distance=1.5pt] (1.3,0.1) -- (2.1,0.1);
+  \node at (1.7,0.45) {$f$};
+  \begin{scope}[xshift=3.6cm]
+    \node[v] (r) at (0,0) {};
+    \node[above right] at (0.02,0.02) {$r$};
+    \node[v] (x) at (-0.6,0.3) {};
+    \node[v] (a) at (0.75,0.1) {};
+    \node[v] (b) at (0.05,-0.75) {};
+    \node[v] (c) at (-1.05,0.65) {};
+    \node[v] (d) at (-0.3,0.9) {};
+    \node[v] (e) at (-1.05,-0.15) {};
+    \draw[->] (r) -- (x); \draw[->] (r) -- (a); \draw[->] (r) -- (b);
+    \draw[->] (x) -- (c); \draw[->] (x) -- (d); \draw[->] (x) -- (e);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\begin{claim*}
+$f$ is one-to-one and onto.
+\end{claim*}
+\added{The tree $f(T)$ is a divergent ST rooted at $r$: every $v \ne r$
+has exactly one in-edge, from its neighbor on the path from $v$ to $r$ in
+$T$, and $r$ reaches every vertex along $T$. Forgetting the orientations
+recovers $T$, so $f$ is one-to-one. Conversely, a divergent ST $H$ of $G'$
+rooted at $r$ has $n - 1$ edges, and its underlying undirected graph
+connects all $n$ vertices, so it is a spanning tree $T$ of $G$. Every edge
+of $H$ points away from $r$, because the path from $r$ to $v$ in $H$ is
+the path of $T$; hence $f(T) = H$, and $f$ is onto. If $G$ is
+disconnected, both sides of the claim are $0$.}
+\end{proof}
+
+\begin{theorem}\label{L27:thm:undirected}
+$\#\mathrm{ST}(G) = \det(L_{1,1}) = \det(L_{r,r})$ for all $r \in V$.
+\end{theorem}
+
+\begin{proof}
+By \cref{L27:claim:bijection}, \cref{L27:thm:main} applied to $G'$, and
+$D_{G'} = L_G$.
+\end{proof}
+
+For the rest of the lecture, $G$ is connected, and the random variable
+$T$ is a random ST of $G$. For an edge $e$, $\ER_e$ is the effective
+resistance between the endpoints of $e$, with unit resistances
+(\cref{ch:L02,ch:L03}).
+
+\begin{theorem}\label{L27:thm:ue}
+For every edge $e$ of $G$, $u_e \coloneqq \Pr[e \in T] = \ER_e$.
+\end{theorem}
+
+\begin{lemma}[Matrix determinant lemma]\label{L27:lem:mdl}
+Let $A$ be a nonsingular $n \times n$ matrix and $u, v \in \R^n$. Then
+\[
+  \det(A + u v^{\top}) = \det(A) \bigl( 1 + v^{\top} A^{-1} u \bigr) .
+\]
+\end{lemma}
+
+\begin{proof}
+Consider the identity
+\begin{equation}\label{L27:eq:identity}
+  \begin{pmatrix} A & -u \\ v^{\top} & 1 \end{pmatrix}
+  = \begin{pmatrix} A & 0 \\ v^{\top} & 1 \end{pmatrix}
+  \begin{pmatrix} I & -A^{-1} u \\ 0 & 1 + v^{\top} A^{-1} u \end{pmatrix} .
+  \tag{$*$}
+\end{equation}
+We show that taking determinants in \eqref{L27:eq:identity} gives the
+lemma. On the left, moving the last row and the last column to the front
+(the same permutation of rows and of columns, which keeps the determinant),
+and then adding $u_k$ times the first row to row $k + 1$ for each $k$,
+gives
+\[
+  \det \begin{pmatrix} A & -u \\ v^{\top} & 1 \end{pmatrix}
+  = \det \begin{pmatrix} 1 & v^{\top} \\ -u & A \end{pmatrix}
+  = \det \begin{pmatrix} 1 & v^{\top} \\ 0 & A + u v^{\top} \end{pmatrix}
+  = \det(A + u v^{\top}) .
+\]
+On the right, the factors are block lower and block upper triangular, so
+the determinant is
+$\det(A) \cdot 1 \cdot \det(I) \cdot \bigl( 1 + v^{\top} A^{-1} u \bigr)
+= \det(A) \bigl( 1 + v^{\top} A^{-1} u \bigr)$, since
+$1 + v^{\top} A^{-1} u$ is a scalar.
+\end{proof}
+
+\begin{definition}\label{L27:def:tilde}
+Fix a vertex $r$. For an $n \times n$ matrix $A$ and a vector
+$x \in \R^n$, let $\tilde{A}$ be $A$ with row and column $r$ removed, and
+$\tilde{x}$ be $x$ with entry $r$ removed.
+\end{definition}
+
+\begin{homework}\label{L27:hw:tilde}
+Let $G$ be connected, $L = L_G$, and $\chi \in \R^n$ with
+$\chi \perp \one$. Show that
+$\tilde{\chi}^{\top} \tilde{L}^{-1} \tilde{\chi} = \chi^{\top} L^{\dagger} \chi$.
+\end{homework}
+
+\begin{proof}[Proof of \cref{L27:thm:ue}]
+Let $e = (i, j)$. The spanning trees of $G$ that avoid $e$ are the spanning
+trees of $G \setminus e$, and $T$ is uniform, so
+$\Pr[e \notin T] = \#\mathrm{ST}(G \setminus e) / \#\mathrm{ST}(G)$.
+Moreover $L_{G \setminus e} = L_G - \chi_{ij} \chi_{ij}^{\top}$, and
+$\#\mathrm{ST} = \det(\tilde{L})$ by \cref{L27:thm:undirected}; in
+particular $\det(\tilde{L}_G) = \#\mathrm{ST}(G) \ge 1$, so
+$\tilde{L}_G$ is nonsingular. Hence
+\begin{align*}
+  u_e = 1 - \Pr[e \notin T]
+  &= 1 - \frac{\det\bigl( \widetilde{L_G - \chi_{ij} \chi_{ij}^{\top}} \bigr)}
+              {\det(\tilde{L}_G)}
+   = 1 - \frac{\det\bigl( \tilde{L}_G - \tilde{\chi}_{ij}
+              \tilde{\chi}_{ij}^{\top} \bigr)}{\det(\tilde{L}_G)} \\
+  &= 1 - \frac{\det(\tilde{L}_G) \bigl( 1 - \tilde{\chi}_{ij}^{\top}
+              \tilde{L}_G^{-1} \tilde{\chi}_{ij} \bigr)}{\det(\tilde{L}_G)}
+     && \text{by \cref{L27:lem:mdl}} \\
+  &= \tilde{\chi}_{ij}^{\top} \tilde{L}_G^{-1} \tilde{\chi}_{ij}
+   = \chi_{ij}^{\top} L_G^{\dagger} \chi_{ij}
+     && \text{by \cref{L27:hw:tilde}},
+\end{align*}
+where \cref{L27:lem:mdl} is applied with $A = \tilde{L}_G$,
+$u = -\tilde{\chi}_{ij}$ and $v = \tilde{\chi}_{ij}$, and the two factors
+$\det(\tilde{L}_G)$ cancel. Finally,
+$\chi_{ij}^{\top} L_G^{\dagger} \chi_{ij} = \ER_e$ by \cref{L03:prop:er}, applied
+to the vector $V = L_G^{\dagger} \chi_{ij}$, which satisfies
+$L_G V = \chi_{ij}$ because $\chi_{ij} \perp \one$.
+\end{proof}

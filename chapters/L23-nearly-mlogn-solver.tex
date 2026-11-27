@@ -1,0 +1,500 @@
+\section{Solving Graph Laplacians in Nearly \texorpdfstring{$O(m \log n)$}{O(m log n)} Time}\label{ch:L23}
+\chaptersource{Lecture of March 30, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture outlines a solver for Laplacian systems $L_G x = b$, due to
+Koutis, Miller and Peng~\cite{koutis2011nearly}, whose
+running time is $\Otil(m \log n \log(1/\varepsilon))$. It combines preconditioned
+iterative methods and low-stretch spanning trees (\cref{ch:L17,ch:L18}) with
+sampling by effective resistances and the Ahlswede--Winter theorem
+(\cref{ch:L08}). The solver builds a chain of graphs, each a good
+preconditioner for the one before it. Phase~1 scales up a low-stretch
+spanning tree and samples the remaining edges, and Phase~2 repeats this with
+a constant scaling factor. The key observation is that when samples are not
+combined, every sampled edge has the same small stretch, and this makes the
+number of nontree edges drop by a constant factor at each level.
+
+\subsection{Nearly \texorpdfstring{$O(m \log n)$}{O(m log n)} Laplacian solver}
+
+Throughout this lecture, $G = (V, E, w)$ is a connected graph with $n$
+vertices, $m$ edges and positive edge weights; parallel edges are allowed.
+We identify a graph with its Laplacian. Thus $G \preceq H$ means
+$L_G \preceq L_H$. The sum $G + H$ of two graphs on the same vertex set is
+the graph with Laplacian $L_G + L_H$, so that weights of common edges add,
+and for $c > 0$ the graph $c G$ has all weights multiplied by $c$. We write
+$H \subseteq H'$ if every edge weight of $H$ is at most the corresponding
+weight in $H'$; then $H \preceq H'$. For a vector $x$ and a symmetric
+positive semidefinite (SPSD) matrix $A$, $\norm{x}_A = \sqrt{x^{\top} A x}$.
+
+\begin{theorem}\label{L23:thm:main}
+There is a randomized algorithm that, given the Laplacian $A = L_G$ of $G$,
+a vector $b$ in the range of $A$, and $\varepsilon \in (0, 1)$, returns a
+vector $x$ with
+\[
+  \norm{x - \bar{x}}_A \le \varepsilon \norm{\bar{x}}_A
+\]
+for every solution $\bar{x}$ of $A \bar{x} = b$, in expected time
+$\Otil\bigl(m \log n \log(1/\varepsilon)\bigr)$.
+\end{theorem}
+
+Both sides of the inequality are the same for every solution $\bar{x}$,
+since two solutions differ by a multiple of $\one$ and $A \one = 0$. The
+notation $\Otil$ hides factors that are powers of $\log\log n$. We do not
+prove the theorem in full: the rest of the lecture describes the algorithm
+and proves its main estimates.
+
+For a spanning tree $T$ of $G$ and an edge $e = (u, v)$ of weight $w_e$, let
+$\ER_T(e) = \ER_T(u, v)$ be the effective resistance between $u$ and $v$ in
+$T$. It is the sum of $1 / w_f$ over the edges $f$ of the tree path from
+$u$ to $v$. The \emph{stretch} of $e$ is
+$\Stretch_T(e) = w_e \ER_T(e)$, as in \cref{ch:L18}. For a set $F$ of edges,
+$\Stretch_T(F) = \sum_{e \in F} \Stretch_T(e)$, and
+$\Stretch_T(G) = \Stretch_T(E(G))$. We need the following result, which we
+do not prove. It is from~\cite{koutis2011nearly}, which speeds up the
+construction of Abraham, Bartal and Neiman~\cite{abraham2008nearly}.
+
+\begin{theorem}\label{L23:thm:lsst}
+Every graph $G$ as above has a spanning tree $T$, a \emph{low-stretch
+spanning tree} (LSST), with
+\[
+  \Stretch_T(G) = O\bigl(m \log n\, (\log\log n)^3\bigr) ,
+\]
+and such a tree can be computed in time
+$O\bigl(m \log n + n \log n \log\log n\bigr)$.
+\end{theorem}
+
+We also use the Ahlswede--Winter theorem (AW) of \cref{ch:L08}; \cref{ch:L11}
+derives a version of it from Tropp's matrix Chernoff bound.
+
+\begin{theorem}[Ahlswede--Winter]\label{L23:thm:aw}
+Let $Y_1, \dots, Y_k$ be independent, identically distributed random
+SPSD $n \times n$ matrices with
+$\E[Y_i] = Z$, and let $\mu > 0$ be such that $Y_i \preceq \mu Z$ for every
+possible value of $Y_i$. Then for every \added{$0 < \varepsilon \le 1$},
+\[
+  \Pr\Bigl[(1 - \varepsilon) Z \preceq \frac1k \sum_{i=1}^{k} Y_i
+    \preceq (1 + \varepsilon) Z\Bigr]
+  \ge 1 - 2n\, e^{-\varepsilon^2 k / (4\mu)} .
+\]
+\end{theorem}
+
+\subsection{High-level view of the algorithm}
+
+The algorithm has two parts.
+\begin{enumerate}
+  \item Given $G = (V, E)$, it generates a \emph{solver chain} of graphs
+  \[
+    G = G_0, G_1, \dots, G_\ell ,
+  \]
+  with $\ell = \added{O(\log m)}$ \added{(which is $O(\log n)$ when $G$ has no
+  parallel edges)} and \added{$G_\ell$ the graph at which Phase~2
+  below stops, which has fewer than $\sqrt{n}$ nontree edges},
+  such that the relative condition numbers satisfy
+  \[
+    \kappa(G_0, G_1) = O(\log^2 n)
+    \qquad\text{and}\qquad
+    \kappa(G_i, G_{i+1}) = O(1) \quad \text{for } 1 \le i \le \ell - 1 .
+  \]
+  Here $\kappa(G, H) = \sigma(G / H)\, \sigma(H / G)$, where $\sigma(G / H)$
+  is the least $\tau$ with $G \preceq \tau H$ (\cref{L17:def:sigma}).
+  \item It runs \emph{recursive preconditioned Chebyshev} (RPC) on the
+  sequence $G_1, \dots, G_\ell$: each iteration for a system
+  $L_{G_i} y_i = b_i$ makes calls that solve systems
+  $L_{G_{i+1}} y_{i+1} = b_{i+1}$.
+\end{enumerate}
+
+\subsection{The solver has two distinct phases}
+
+In Phase~1 we reduce solving $L_G x = b$ to solving systems in a spine-heavy
+graph.
+
+\begin{definition}\label{L23:def:spineheavy}
+Fix a constant $c_0 > 0$. A graph $G$ with $n$ vertices and $m$ edges is
+\emph{spine-heavy} if it has a spanning tree $T$ with
+\[
+  \Stretch_T\bigl(E(G) \setminus E(T)\bigr) \le c_0\, m / \log n .
+\]
+\end{definition}
+
+\begin{algorithm}[$\mathrm{Phase1}(G, b)$]\label{L23:alg:phase1}
+\leavevmode
+\begin{enumerate}
+  \item Compute an LSST $T$ of $G$ (\cref{L23:thm:lsst}).
+  \item Set $H = G + (t - 1) T$, where $t = c \log^2 n$ for a suitable
+    constant $c$. The tree of $H$ is $tT$.
+  \item Set $H' = \mathrm{Sample}(H, tT)$, which samples the nontree edges
+    (\cref{L23:alg:sample}).
+  \item Run the preconditioned conjugate gradient method $\mathrm{PCG}(G, H')$
+    on $L_G x = b$ with preconditioner $L_{H'}$, solving each system
+    $L_{H'} y = b'$ by a call $\mathrm{Phase2}(H', \added{tT}, b')$.
+  \item Perform $O(\sqrt{t}) = O(\log n)$ iterations of step~4 per bit of
+    accuracy required.
+\end{enumerate}
+\end{algorithm}
+
+In the solver chain, $G_1 = H'$. All later calls use recursive
+preconditioned Chebyshev.
+
+AW samples with replacement. In \cref{ch:L08} we combined identical samples
+into one edge. Here we do not combine samples, so the sampled graph is a
+multigraph. In the theorem of Spielman and
+Srivastava~\cite{spielman2011graph}, edge $e$ is sampled with probability
+$\added{w_e} \ER_e / (n - 1)$, where $\ER_e$ is its effective resistance in
+$G$. More generally, we recall the following from \cref{ch:L08}: given
+numbers $r_e \ge \added{w_e} \ER_e$, we can sample with probabilities
+$r_e / R$, where $R = \sum_e r_e$, a total of $\added{C}\, R \log n$ times,
+for a suitable constant $C$; with high probability, this gives a spectral
+sparsifier with $O(R \log n)$ edges.
+
+\subsection{Sampling nontree edges}
+
+\begin{algorithm}[$\mathrm{Sample}(G, T)$]\label{L23:alg:sample}
+\textbf{Input:} a weighted graph $G = (V, E, w)$ and a spanning tree $T$ of
+$G$, with the weights it has in $G$. The constant $C_s$ and the parameter
+$\delta \in (0, 1)$ are fixed.
+\begin{enumerate}
+  \item For each $e \in E(G) \setminus E(T)$, set
+    $p'_e = w_e \ER_T(e)$.
+  \item Set $s = \sum_{e \in E(G) \setminus E(T)} p'_e
+    = \Stretch_T\bigl(E(G) \setminus E(T)\bigr)$.
+  \item Set $p_e = p'_e / s$.
+  \item Set $N = \added{\lceil} C_s\, s \log n \log(1/\delta) \added{\rceil}$.
+  \item Sample $N$ edges $e_1, \dots, e_N$ of $E(G) \setminus E(T)$
+    independently, each equal to $e$ with probability $p_e$, and give a
+    sampled copy of $e$ the weight $w_e / p_e$.
+  \item Return the multigraph
+  \[
+    T + \frac{w_{e_1}}{N p_{e_1}}\, e_1 + \dots
+      + \frac{w_{e_N}}{N p_{e_N}}\, e_N ,
+  \]
+  where $\gamma\, e$ denotes a copy of the edge $e$ with weight $\gamma$.
+\end{enumerate}
+\end{algorithm}
+
+To apply AW, we view a sample as the random graph
+\[
+  Y_i = T + \frac{w_e}{p_e}\, e \quad \text{with probability } p_e
+  \qquad \bigl(e \in E(G) \setminus E(T)\bigr) .
+\]
+Then $\E[Y_i] = T + \sum_{e} p_e \frac{w_e}{p_e}\, e = G$, and
+$\frac1N \sum_{i=1}^{N} Y_i$ is the graph returned in step~6.
+
+\begin{lemma}\label{L23:lem:sample}
+\added{Let $H = \mathrm{Sample}(G, T)$, with $s$ and $N$ as in
+\cref{L23:alg:sample}. Every possible value of $Y_i$ satisfies
+$Y_i \preceq (1 + s)\, G$, and
+\[
+  \Pr\bigl[\tfrac12 G \preceq H \preceq \tfrac32 G\bigr]
+  \ge 1 - 2n\, e^{-N / (16 (1 + s))} .
+\]
+If $s \ge 1$, $C_s \ge 64$ and $\delta \le 1/e$, this probability is at least
+$1 - 2/n$.}
+\end{lemma}
+
+\begin{proof}
+\added{Fix a nontree edge $e = (u, v)$, and let $L_e$ be the Laplacian of
+the single edge $(u, v)$ with weight $1$. As in \cref{ch:L08},
+$L_e \preceq \ER_G(e)\, L_G$, where $\ER_G(e)$ is the effective resistance
+between $u$ and $v$ in $G$. Since $T$ is a subgraph of $G$, Rayleigh's
+monotonicity law (\cref{ch:L03}) gives $\ER_G(e) \le \ER_T(e)$. Hence
+\[
+  \frac{w_e}{p_e} L_e \preceq \frac{w_e \ER_T(e)}{p_e}\, G
+  = \frac{p'_e}{p_e}\, G = s\, G .
+\]
+Since also $T \preceq G$, every value of $Y_i$ satisfies
+$Y_i \preceq (1 + s) G$. The matrices $Y_i$ are SPSD and independent, with
+$\E[Y_i] = G$, so AW with $Z = G$, $\mu = 1 + s$, $\varepsilon = \frac12$ and
+$k = N$ gives the probability bound. If $s \ge 1$, then
+$s / (1 + s) \ge \frac12$, so with natural logarithms
+\[
+  \frac{N}{16 (1 + s)} \ge \frac{C_s\, s \log n \log(1/\delta)}{16 (1 + s)}
+  \ge \frac{C_s}{32} \log n \log(1/\delta) \ge 2 \log n
+\]
+when $C_s \ge 64$ and $\log(1/\delta) \ge 1$. Then
+$2n\, e^{-N/(16(1+s))} \le 2n \cdot n^{-2} = 2/n$.}
+\end{proof}
+
+\added{Thus the factor $\log(1/\delta)$ in $N$ controls the failure
+probability: for $s \ge 1$, the proof gives the bound
+$2n \cdot n^{-(C_s/32) \log(1/\delta)}$, which decreases as $\delta$
+decreases. In the solver, $\delta$ is a constant, so that
+$N = O(1 + s \log n)$.}
+
+In Phase~1, the graph $H = G + (t - 1) T$ has the tree $tT$. Multiplying the
+tree weights by $t$ divides every tree resistance by $t$, so by
+\cref{L23:thm:lsst}
+\[
+  \Stretch_{tT}\bigl(E(H) \setminus E(T)\bigr)
+  = \frac1t \Stretch_T\bigl(E(G) \setminus E(T)\bigr)
+  = O\Bigl(\frac{m\, \added{(\log\log n)^3}}{\log n}\Bigr)
+  = \Otil(m / \log n) ,
+\]
+and the number of samples is $N = \Otil\bigl(m \log(1/\delta)\bigr)$.
+
+\subsection{Graph algorithms on trees}
+
+Many problems on trees can be solved in time $O(n)$. The one we need is
+this: given a tree $T$ and nontree edges $e_1, \dots, e_m$, compute
+$\ER_T(e_1), \dots, \ER_T(e_m)$. These give the probabilities in
+\cref{L23:alg:sample}.
+
+Root $T$ at a vertex $r$. For every vertex $a$, let
+$\rho(a) = \ER_T(r, a)$. A breadth-first search from $r$ computes all these
+labels in time $O(n)$, since $\rho(a) = \rho(a') + 1 / w(a', a)$ when $a'$
+is the parent of $a$.
+
+\begin{definition}\label{L23:def:lca}
+For vertices $a$ and $b$ of the rooted tree $T$, the \emph{lowest common
+ancestor} $\mathrm{LCA}(a, b)$ is the vertex farthest from $r$ that lies on
+both tree paths from $r$ to $a$ and from $r$ to $b$.
+\end{definition}
+
+\begin{lemma}\label{L23:lem:lcaER}
+For all $a, b \in V(T)$,
+\[
+  \ER_T(a, b) = \rho(a) + \rho(b) - 2\, \rho\bigl(\mathrm{LCA}(a, b)\bigr) .
+\]
+\end{lemma}
+
+\begin{proof}
+\added{Let $z = \mathrm{LCA}(a, b)$. The tree path from $a$ to $b$ consists
+of the path from $a$ up to $z$ and the path from $z$ down to $b$. Resistances
+in series add, and the path from $r$ to $a$ passes through $z$, so the first
+part has resistance $\rho(a) - \rho(z)$. Similarly, the second part has
+resistance $\rho(b) - \rho(z)$.}
+\end{proof}
+
+\begin{theorem}[Tarjan~{\cite{tarjan1979applications}}]\label{L23:thm:tarjan}
+Given a rooted tree with $n$ vertices and $m$ pairs of vertices, the lowest
+common ancestors of all pairs can be computed in time
+$O\bigl(\added{(n + m)\, \alpha(n + m)}\bigr)$, where $\alpha$ is the inverse
+Ackermann function.
+\end{theorem}
+
+We use this theorem without proof. Together with \cref{L23:lem:lcaER}, it
+computes all the tree resistances
+$\ER_T(e_1), \dots, \ER_T(e_m)$ within the same time.
+
+\subsection{Timing analysis of Phase 1 assuming Phase 2}
+
+\begin{claim}\label{L23:claim:phase1}
+Suppose that Phase~2 solves the systems $L_{H'} y = b'$ exactly, and that
+\added{$\frac12 H \preceq H' \preceq \frac32 H$, which by
+\cref{L23:lem:sample} holds with probability at least $\frac12$ when $s \ge 1$,
+$C_s \ge 64$, $\delta \le 1/e$ and $n \ge 4$}. Then $O(\log n)$ iterations of
+step~4 of Phase~1 reduce the error of $L_G x = b$ by a constant factor.
+\end{claim}
+
+\begin{proof}
+Since $T \preceq G$, we have $G \preceq H = G + (t - 1) T \preceq t G$. Hence
+\[
+  \sigma(G / H) \mathrel{\added{\le}} 1, \qquad
+  \sigma(H / G) \le t = c \log^2 n, \qquad\text{so}\qquad
+  \kappa(G, H) \le c \log^2 n .
+\]
+Next, $\frac12 H \preceq H' \preceq \frac32 H$ gives $\sigma(H / H') \le 2$
+and $\sigma(H' / H) \le \frac32$, so $\kappa(H, H') \le 3$. Since
+$\sigma(G / H') \le \sigma(G / H)\, \sigma(H / H')$ and
+$\sigma(H' / G) \le \sigma(H' / H)\, \sigma(H / G)$,
+\[
+  \kappa(G, H') \le \kappa(G, H)\, \kappa(H, H') \le 3 \cdot c \log^2 n
+  = O(\log^2 n) .
+\]
+PCG needs only $O\bigl(\sqrt{\kappa(G, H')}\bigr)$ iterations per bit of
+accuracy (\cref{ch:L16,ch:L17}), so this step needs only $O(\log n)$
+iterations.
+\end{proof}
+
+\subsection{The critical trick to get a one-log solver}
+
+\begin{claim}\label{L23:claim:trick}
+Let $\hat{e}$ be a sampled copy of a nontree edge $e$ in the graph returned
+by $\mathrm{Sample}(G, T)$, with its normalized weight
+$w_{\hat{e}} = \frac{w_e}{N p_e}$. Then
+\[
+  \Stretch_T(\hat{e}) = \frac{s}{N}
+  \mathrel{\added{\le}} \frac{1}{C_s \log n \log(1/\delta)} .
+\]
+In particular, all sampled edges have the same stretch, whatever their
+original weights.
+\end{claim}
+
+\begin{proof}
+We have $p_e = p'_e / s = w_e \ER_T(e) / s$, so
+\[
+  w_{\hat{e}} = \frac{w_e}{p_e} \cdot \frac1N
+  = \frac{w_e\, s}{w_e \ER_T(e)} \cdot \frac1N
+  = \frac{s}{N \ER_T(e)} ,
+\]
+where the factor $w_e$ cancels. Hence the stretch of $\hat{e}$ is
+$w_{\hat{e}} \ER_T(e) = s / N$. Finally, the choice of $N$ in
+\cref{L23:alg:sample} gives $N \ge C_s\, s \log n \log(1/\delta)$, that is,
+$s / N \le 1 / (C_s \log n \log(1/\delta))$.
+\end{proof}
+
+\subsection{Phase 2}
+
+Fix a constant $k > 1$.
+
+\begin{algorithm}[$\mathrm{Phase2}(H, T, b)$]\label{L23:alg:phase2}
+\textbf{Input:} a multigraph $H$, a spanning tree $T$ of $H$ with the weights
+it has in $H$, and a vector $b$.
+
+As long as $H$ has at least $\sqrt{n}$ nontree edges, $\mathrm{Phase2}$ does
+the following:
+\begin{enumerate}
+  \item Set $H' = H + (k - 1) T$, which multiplies the weights of the tree
+    edges by $k$; note that $kT \subseteq H'$.
+  \item Set $H'' = \mathrm{Sample}(H', kT)$.
+  \item Solve $L_H x = b$ by preconditioned Chebyshev iteration
+    $\mathrm{Pre\text{-}Cheb}(H, H'')$ with preconditioner $L_{H''}$,
+  \item solving each system $L_{H''} y = b''$ by a call
+    $\mathrm{Phase2}(H'', \added{kT}, b'')$.
+\end{enumerate}
+\end{algorithm}
+
+\added{We do not specify the base case, that is, how $\mathrm{Phase2}$
+solves $L_H x = b$ once $H$ has fewer than $\sqrt{n}$ nontree edges.}
+
+\subsection{Analysis of Phase 2}
+
+\begin{claim}\label{L23:claim:phase2kappa}
+In Phase~2, if $\frac12 H' \preceq H'' \preceq \frac32 H'$, then
+$\kappa(H, H'') \le 3k$. By \cref{L23:lem:sample}, applied to
+$\mathrm{Sample}(H', kT)$, the hypothesis holds with high probability\added{,
+namely with probability at least $1 - 2/n$ if the nontree edges of $H'$ have
+total stretch at least $1$ with respect to $kT$, $C_s \ge 64$ and
+$\delta \le 1/e$}.
+\end{claim}
+
+\begin{proof}
+First, $H \preceq H' \preceq k H$, since $H \subseteq H' \subseteq kH$.
+Combined with the hypothesis,
+\[
+  \tfrac12 H \preceq \tfrac12 H' \preceq H'' \preceq \tfrac32 H'
+  \preceq \tfrac32 k H ,
+\]
+so $\sigma(H / H'') \le 2$ and $\sigma(H'' / H) \le \frac32 k$, that is,
+$\kappa(H, H'') \le 3k$.
+\end{proof}
+
+\begin{claim}\label{L23:claim:phase2count}
+Suppose that the nontree edges of $H$ are $m$ sampled copies, each of
+stretch at most $1 / (C_s \log n \log(1/\delta))$ with respect to $T$, as
+\cref{L23:claim:trick} guarantees for the output of $\mathrm{Sample}$. Then
+$H'' = \mathrm{Sample}(H', kT)$ has at most
+$\added{\lceil} m / k \added{\rceil}$ nontree edges.
+\end{claim}
+
+\begin{proof}
+The number of samples is
+$N' = \lceil C_s \Stretch_{kT}\bigl(E(H') \setminus E(T)\bigr) \log n
+\log(1/\delta) \rceil$. Since we dilated $T$ by $k$, every tree resistance is
+divided by $k$, so
+\[
+  \Stretch_{kT}\bigl(E(H') \setminus E(T)\bigr)
+  = \frac1k \Stretch_T\bigl(E(H) \setminus E(T)\bigr)
+  \le \frac{m}{k\, C_s \log n \log(1/\delta)} .
+\]
+Hence
+\[
+  N' \le \Bigl\lceil C_s \cdot \frac{m}{k\, C_s \log n \log(1/\delta)}
+    \cdot \log n \log(1/\delta) \Bigr\rceil
+  = \Bigl\lceil \frac{m}{k} \Bigr\rceil . \qedhere
+\]
+\end{proof}
+
+\subsection{In summary}
+
+\emph{Phase~1} reduces solving $L_G x = b$ to $O(\log n)$ calls per bit of
+accuracy that solve systems $L_{H'} x' = b'$, all with the same graph $H'$,
+and $H'$ is spine-heavy. \added{Indeed, by \cref{L23:claim:trick} each of
+the $N$ nontree edges of $H'$ has stretch at most
+$1 / (C_s \log n \log(1/\delta))$ with respect to its tree $tT$, so their
+total stretch is at most $\abs{E(H')} / (C_s \log(1/\delta) \log n)$. This
+is the bound of \cref{L23:def:spineheavy} with
+$c_0 = 1 / (C_s \log(1/\delta))$.}
+
+\emph{Phase~2}, with $k = 3$, generates a chain of graphs
+$H_1 = H', H_2, \dots, H_q$, all containing the same tree edges $E(T)$, such
+that
+\begin{enumerate}
+  \item $\abs{E(H_{i+1}) \setminus E(T)} \le
+    \added{\bigl\lceil} \abs{E(H_i) \setminus E(T)} / 3 \added{\bigr\rceil}$,
+    by \cref{L23:claim:phase2count};
+  \item $\kappa(H_i, H_{i+1}) \le 9$, with high probability, by
+    \cref{L23:claim:phase2kappa};
+  \item to solve $L_{H_i} x = b$, we make a constant number of calls that
+    solve systems $L_{H_{i+1}} x' = b'$, since preconditioned Chebyshev
+    iteration needs $O\bigl(\sqrt{\kappa(H_i, H_{i+1})}\bigr) = O(1)$
+    iterations per constant factor of error reduction (\cref{ch:L14,ch:L17}).
+\end{enumerate}
+
+The calls form the following tree: per bit of accuracy, the top level makes
+$O(\log n)$ calls on $H_1$, and every later level makes a constant number of
+calls on the next graph.
+\begin{center}
+\begin{tikzpicture}[thick,
+    nd/.style={circle,draw,inner sep=1pt,minimum size=8mm,font=\small}]
+  \node[nd] (g) at (0,0) {$G$};
+  \node[nd] (a) at (-1.4,-1.3) {$H_1$};
+  \node[nd] (b) at (1.4,-1.3) {$H_1$};
+  \node at (0,-1.1) {$\cdots$};
+  \draw (g) -- (a); \draw (g) -- (b);
+  \draw ([shift={(222:0.6)}]g.center) arc[start angle=222, end angle=318, radius=0.6];
+  \node[right] at (0.6,-0.4) {$\log n$};
+  \node[nd] (a1) at (-2.1,-2.6) {$H_2$}; \node[nd] (a2) at (-0.7,-2.6) {$H_2$};
+  \node[nd] (b1) at (0.7,-2.6) {$H_2$};  \node[nd] (b2) at (2.1,-2.6) {$H_2$};
+  \draw (a) -- (a1); \draw (a) -- (a2); \draw (b) -- (b1); \draw (b) -- (b2);
+  \draw ([shift={(238:0.6)}]a.center) arc[start angle=238, end angle=302, radius=0.6];
+  \draw ([shift={(238:0.6)}]b.center) arc[start angle=238, end angle=302, radius=0.6];
+  \node[right] at (2.0,-1.75) {constant};
+  \node at (0,-3.4) {$\vdots$};
+  \node[nd] (c) at (-1.6,-4.2) {$H_{q-1}$};
+  \node[nd] (c1) at (-2.3,-5.4) {$H_q$}; \node[nd] (c2) at (-0.9,-5.4) {$H_q$};
+  \draw (c) -- (c1); \draw (c) -- (c2);
+  \draw ([shift={(240:0.6)}]c.center) arc[start angle=240, end angle=300, radius=0.6];
+  \node[nd] (d) at (1.6,-4.2) {$H_{q-1}$};
+  \node[nd] (d1) at (0.9,-5.4) {$H_q$}; \node[nd] (d2) at (2.3,-5.4) {$H_q$};
+  \draw (d) -- (d1); \draw (d) -- (d2);
+  \draw ([shift={(240:0.6)}]d.center) arc[start angle=240, end angle=300, radius=0.6];
+\end{tikzpicture}
+\end{center}
+
+The vertex count, however, is \emph{not} decreasing: every $H_i$ contains
+the spanning tree $T$ on all $n$ vertices. Since the number of calls grows
+by a constant factor at each level, the total work stays small only if the
+cost per call decreases faster than the number of calls grows. The next
+subsection deals with the vertices.
+
+\subsection{Removing degree one and two nodes using Gaussian elimination}
+
+\begin{theorem}\label{L23:thm:deg12}
+Let $G$ be a multigraph with \added{$n \ge 2$} vertices, let $T$ be a
+spanning tree of $G$, and let $m$ be the number of nontree edges. If no
+vertex of $G$ has degree one or two, counting parallel edges with
+multiplicity, then $n \le 2m$.
+\end{theorem}
+
+\begin{proof}
+Let $n_1$, $n_2$ and $n_3$ be the numbers of vertices of degree $1$ (the
+leaves), degree $2$, and degree at least $3$ in $T$. Then $n_1 \ge n_3 + 2$.
+\added{Indeed, since $T$ is a tree with $n \ge 2$ vertices, it has no vertex
+of degree $0$, and its degrees sum to $2(n - 1)$, so
+$\sum_v (\deg_T(v) - 2) = -2$. Hence
+$n_1 = 2 + \sum_{\deg_T(v) \ge 3} (\deg_T(v) - 2) \ge n_3 + 2$.} Thus
+\[
+  n = n_1 + n_2 + n_3 \le 2 n_1 + n_2 .
+\]
+We next count the endpoints of nontree edges. Since $T$ spans $G$ and
+$n \ge 2$, every vertex has degree at least $1$ in $G$, hence at least $3$.
+So each leaf of $T$ is an endpoint of at least $2$ nontree
+edges, and each vertex of degree $2$ in $T$ is an endpoint of at least one.
+Every nontree edge has two endpoints, so $2m \ge 2 n_1 + n_2 \ge n$.
+\end{proof}
+
+The full algorithm pivots out vertices of degree one and two by Gaussian
+elimination after each level of Phase~2. When no such vertices remain,
+\cref{L23:thm:deg12} bounds the number of vertices by twice the number of
+nontree edges, so the vertex count decreases along with the nontree edges
+(\cref{ch:L24}).

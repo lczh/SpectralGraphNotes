@@ -1,0 +1,779 @@
+\section{Random Walks on Graphs and Commute Time}\label{ch:L04}
+\chaptersource{Lecture of January 22, 2020. No Spring 2020 notes are available for
+this lecture, so it is based on Gary L.~Miller's Spring 2021
+handwritten notes.}
+
+A random walk on a weighted graph moves from vertex to vertex, choosing
+each step at random with probabilities proportional to the edge weights.
+This lecture introduces random walks and their basic parameters, and then
+shows that for symmetric weights the walk is governed by the electrical
+network of \cref{ch:L02,ch:L03}. The probability of reaching one vertex
+before another is a voltage, the expected net number of times the walk
+crosses an edge is a current, and the hitting times to a vertex are the
+voltages of a single Laplacian system. As a consequence, the commute time
+between two vertices equals their effective resistance times the total
+conductance of the graph.
+
+\subsection{Random walks on graphs}
+
+Let $G$ be a graph, possibly directed, on the vertices $v_1, \dots, v_n$,
+with edge set $E$ and a weight $w_{ij} > 0$ on each edge $(i, j) \in E$.
+Assume that every vertex has at least one outgoing edge, and define
+\[
+  w_i = w(v_i) \coloneqq \sum_{j \colon (i,j) \in E} w_{ij} ,
+  \qquad
+  P_{ij} \coloneqq \frac{w_{ij}}{w_i} ,
+\]
+with $P_{ij} = 0$ if $(i, j) \notin E$. Then $P_{ij} \ge 0$ and
+$\sum_j P_{ij} = 1$ for every $i$.
+
+\begin{definition}\label{L04:def:walk}
+A \emph{random walk} on $G$ is a sequence $X_0, X_1, X_2, \dots$ of random
+vertices with the following property: whenever the walk is at $v_i$, it
+moves next to $v_j$ with probability $P_{ij}$, independently of its earlier
+history.
+\end{definition}
+
+\subsection{A small example}
+
+As a small example, consider looking for a lost phone in a house with
+three rooms: a bedroom, a kitchen and a living room. The weighted graph on
+the left of \cref{L04:fig:phone} has a loop of weight $1$ at each room, an
+edge of weight $1$ between the bedroom and the kitchen, and an edge of
+weight $2$ between the kitchen and the living room. The resulting
+transition probabilities are on the right.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[>=Stealth, thick, x=1.25cm, y=1.25cm,
+    every node/.style={font=\small},
+    v/.style={circle,fill,inner sep=1.6pt}]
+  \node[v] (B) at (0,2) {};
+  \node[v] (K) at (2,0) {};
+  \node[v] (L) at (4,2) {};
+  \node[above=5pt] at (B) {Bedroom};
+  \node[left=10pt] at (K) {Kitchen};
+  \node[right=8pt] at (L) {Living};
+  \draw[->] (B) to[bend right=25] node[below left=-1pt] {$1$} (K);
+  \draw[->] (K) to[bend right=25] node[above right=-1pt] {$1$} (B);
+  \draw[->] (K) to[bend left=25] node[above left=-1pt] {$2$} (L);
+  \draw[->] (L) to[bend left=25] node[below right=-1pt] {$2$} (K);
+  \draw[->] (B) to[loop left] node[left] {$1$} (B);
+  \draw[->] (K) to[loop below] node[below] {$1$} (K);
+  \draw[->] (L) to[loop above] node[above] {$1$} (L);
+  \node at (2,-1.25) {Weights};
+  \begin{scope}[xshift=7.8cm]
+    \node[v] (B) at (0,2) {};
+    \node[v] (K) at (2,0) {};
+    \node[v] (L) at (4,2) {};
+    \draw[->] (B) to[bend right=25] node[below left=-1pt] {$\frac12$} (K);
+    \draw[->] (K) to[bend right=25] node[above right=-1pt] {$\frac14$} (B);
+    \draw[->] (K) to[bend left=25] node[above left=-1pt] {$\frac12$} (L);
+    \draw[->] (L) to[bend left=25] node[below right=-1pt] {$\frac23$} (K);
+    \draw[->] (B) to[loop left] node[left] {$\frac12$} (B);
+    \draw[->] (K) to[loop below] node[below] {$\frac14$} (K);
+    \draw[->] (L) to[loop above] node[above] {$\frac13$} (L);
+    \node[above=5pt] at (B) {$[\frac29]$};
+    \node[left=10pt] at (K) {$[\frac49]$};
+    \node[right=8pt] at (L) {$[\frac39]$};
+    \node at (2,-1.25) {Transition probabilities};
+  \end{scope}
+\end{tikzpicture}
+\caption{The phone example. Left: the weighted graph. Right: the
+transition probabilities $P_{ij}$, with the stationary distribution in
+brackets.}
+\label{L04:fig:phone}
+\end{figure}
+
+Order the vertices as bedroom, kitchen, living room. The weighted
+adjacency matrix $A$ (with $A_{ij} = w_{ij}$) and the diagonal matrix $D$
+of the weights $w_i$ are
+\[
+  A =
+  \begin{pmatrix}
+    1 & 1 & 0 \\
+    1 & 1 & 2 \\
+    0 & 2 & 1
+  \end{pmatrix} ,
+  \qquad
+  D =
+  \begin{pmatrix}
+    2 & 0 & 0 \\
+    0 & 4 & 0 \\
+    0 & 0 & 3
+  \end{pmatrix} ,
+\]
+and
+\[
+  A^{\top} D^{-1} =
+  \begin{pmatrix}
+    1 & 1 & 0 \\
+    1 & 1 & 2 \\
+    0 & 2 & 1
+  \end{pmatrix}
+  \begin{pmatrix}
+    \frac12 & 0 & 0 \\
+    0 & \frac14 & 0 \\
+    0 & 0 & \frac13
+  \end{pmatrix}
+  =
+  \begin{pmatrix}
+    \frac12 & \frac14 & 0 \\[2pt]
+    \frac12 & \frac14 & \frac23 \\[2pt]
+    0 & \frac12 & \frac13
+  \end{pmatrix} .
+\]
+The entry of $A^{\top} D^{-1}$ in row $j$ and column $i$ is
+$A_{ij} / w_i = P_{ij}$, so each column lists the transition probabilities
+out of one room. The vector $\pi = (\frac29, \frac49, \frac39)^{\top}$
+shown in brackets in \cref{L04:fig:phone} is the \emph{stationary
+distribution} of the walk: it satisfies $A^{\top} D^{-1} \pi = \pi$, since
+$A$ is symmetric and so
+$A^{\top} D^{-1} \pi = \frac19 A \one = \frac19 (2, 4, 3)^{\top} = \pi$.
+The next two subsections explain why this equation means that the
+distribution $\pi$ does not change from one step to the next.
+
+\subsection{Large graphs}
+
+Random walks are also useful on graphs far too large to write down. For
+example, let the vertices be the $52!$ orderings of a deck of $52$ cards,
+and let $P_{ij}$ be the probability that one shuffle turns the $i$th
+ordering into the $j$th. Professional players start a game after five
+shuffles. Why so few shuffles should suffice is a question about how fast
+this walk approaches its stationary distribution, which we study in
+\cref{ch:L05}.
+
+\subsection{Two views of a random walk}
+
+There are two ways to think of a random walk.
+\begin{enumerate}
+  \item The \emph{particle view}, which is \cref{L04:def:walk}: a single
+        walker moving from vertex to vertex.
+  \item The \emph{wave view}: a probability distribution over the
+        vertices, or equivalently a large number of independent walkers
+        moving simultaneously.
+\end{enumerate}
+In the wave view, let $x^{(t)} \in \R^n$ be the distribution at time $t$,
+that is, $x^{(t)}_i = \Pr[X_t = v_i]$. Since the walk reaches $v_j$ at
+time $t+1$ by moving from some $v_i$ at time $t$,
+\[
+  x^{(t+1)}_j = \sum_i P_{ij}\, x^{(t)}_i
+  = \sum_i \frac{A_{ij}}{w_i}\, x^{(t)}_i ,
+  \qquad\text{that is,}\qquad
+  x^{(t+1)} = A^{\top} D^{-1} x^{(t)} ,
+\]
+where $A$ is the weighted adjacency matrix and $D$ is the diagonal matrix
+of the weights $w_i$. A probability vector $\pi$ with
+$A^{\top} D^{-1} \pi = \pi$ is therefore a distribution that stays the same
+forever once the walk has it; this is a \emph{stationary distribution}.
+
+\subsection{Important parameters}\label{L04:sec:parameters}
+
+For a random walk started at $X_0 = v_i$, let
+$\tau_j = \min\{t \ge 0 : X_t = v_j\}$ be the first time it visits $v_j$.
+
+\begin{definition}\label{L04:def:parameters}
+Let $v_i$ and $v_j$ be vertices of $G$.
+\begin{enumerate}
+  \item The \emph{access time}, or \emph{hitting time}, from $v_i$ to $v_j$
+        is $H(i, j) = H_{ij} \coloneqq \E[\tau_j]$ for the walk started at
+        $v_i$: the expected time to visit $v_j$ starting at $v_i$. In
+        particular, $H(i, i) = 0$.
+  \item The \emph{commute time} between $v_i$ and $v_j$ is
+        \[
+          K(i, j) \coloneqq H(i, j) + H(j, i) .
+        \]
+  \item The \emph{cover time} is the expected time for the walk to visit
+        every vertex, maximized over all starting vertices.
+\end{enumerate}
+\end{definition}
+
+A fourth parameter, the \emph{mixing rate}, measures how fast the
+distribution $x^{(t)}$ approaches a stationary distribution; it is the
+subject of \cref{ch:L05}. This lecture computes hitting times and commute
+times.
+
+\subsection{Random walks: the symmetric case}
+
+The key idea is to view a random walk as a walk on a network of
+conductors. From now on, the input is a graph $G$ on $n \ge 2$ vertices,
+without loops or multiple edges, with a conductance $c_{xy}$ on each edge
+$\{x, y\}$, such that
+\begin{enumerate}
+  \item $c_{xy} = c_{yx} > 0$, so that $G$ is undirected, and
+  \item $G$ is connected.
+\end{enumerate}
+We write $c_{xy} = 0$ when $x$ and $y$ are not adjacent. The walk uses the
+conductances as weights:
+\[
+  C_x \coloneqq \sum_y c_{xy} ,
+  \qquad
+  P_{xy} = \frac{c_{xy}}{C_x} .
+\]
+Thus $C_x$ is the weighted degree $d(x)$ of \cref{ch:L02}, and the
+Laplacian $L$ of $G$ has diagonal entries $C_x$ and off-diagonal entries
+$-c_{xy}$.
+
+All the expected times below are finite, by the following lemma.
+
+\begin{lemma}\label{L04:lem:reach}
+\added{Let $S$ be a nonempty set of vertices of $G$. For every starting
+vertex, the walk visits $S$ with probability $1$, and the expected time
+until its first visit to $S$ is finite.}
+\end{lemma}
+
+\begin{proof}
+\added{Let $p > 0$ be the smallest nonzero transition probability
+$P_{xy}$. Since $G$ is connected, from every vertex there is a path of at
+most $n - 1$ edges to $S$, and the walk follows such a path with
+probability at least $\delta = p^{\,n-1} > 0$. Hence, whatever happened
+before, the walk reaches $S$ during each block of $n - 1$ consecutive steps
+with probability at least $\delta$. So the probability that the walk has
+not reached $S$ by time $k(n-1)$ is at most $(1 - \delta)^k$, which tends
+to $0$, and the expected time to reach $S$ is at most
+$\sum_{k \ge 0} (n-1)(1 - \delta)^k = (n-1)/\delta$.}
+\end{proof}
+
+\subsection{The pinball machine problem}
+
+Fix two distinct vertices $a$ and $b$. Think of the walk as a ball in a
+pinball machine that bounces around the graph until it falls into one of
+two holes, $a$ or $b$.
+
+\begin{definition}\label{L04:def:escape}
+For a vertex $x$, let $h_x$ be the probability that the random walk
+started at $x$ visits $a$ before $b$. A visit at time $0$ counts, so
+$h_a = 1$ and $h_b = 0$.
+\end{definition}
+
+\begin{example}\label{L04:ex:path}
+Let $G$ be the path on the vertices $1, 2, 3, 4, 5$ with unit
+conductances, and let $a = 1$, $x = 2$ and $b = 5$.
+\begin{center}
+\begin{tikzpicture}[thick, v/.style={circle,fill,inner sep=1.6pt}]
+  \draw (1.4,0) -- (7,0);
+  \foreach \idx in {1,...,5} {
+    \node[v] (p\idx) at (1.4*\idx,0) {};
+    \node[above=3pt] at (p\idx) {$\idx$};
+  }
+  \node[below=3pt] at (p1) {$a$};
+  \node[below=3pt] at (p2) {$x$};
+  \node[below=3pt] at (p5) {$b$};
+\end{tikzpicture}
+\end{center}
+Here $h_a = 1$ and $h_b = 0$. Since $x$ is next to $a$ and three steps
+away from $b$, we expect $h_x > \frac12$. \Cref{L04:ex:pathvalues} shows
+that $h_x = \frac34$.
+\end{example}
+
+\subsection{A recurrence for \texorpdfstring{$h_x$}{h\_x}}
+
+\begin{claim}\label{L04:claim:recurrence}
+For every vertex $x \notin \{a, b\}$,
+\[
+  h_x = \sum_y P_{xy} h_y .
+\]
+Since $P_{xy} \ge 0$, $\sum_y P_{xy} = 1$, and $P_{xy} > 0$ exactly when
+$y$ is a neighbor of $x$, the value $h_x$ is a convex combination of the
+values $h_y$ at the neighbors $y$ of $x$.
+\end{claim}
+
+The idea is to condition on the first step. From $x$, the walk moves to a
+neighbor $y_i$ with probability $P_{x y_i}$, and from $y_i$ it visits $a$
+before $b$ with probability $h_{y_i}$:
+\[
+  h_x = \sum_{i=1}^{3} P_{x y_i} h_{y_i}
+  \qquad\qquad
+  \begin{tikzpicture}[baseline=(x.base), thick, >=Stealth,
+      v/.style={circle,fill,inner sep=1.6pt}]
+    \node[v] (x) at (0,0) {};
+    \node[right=3pt] at (x) {$x$};
+    \node[v] (y1) at (0.8,-1.0) {};
+    \node[v] (y2) at (-0.8,-1.0) {};
+    \node[v] (y3) at (0,1.2) {};
+    \node[below right] at (y1) {$y_1$};
+    \node[below left] at (y2) {$y_2$};
+    \node[above] at (y3) {$y_3$};
+    \draw[->] (x) -- node[right] {$P_{xy_1}$} (y1);
+    \draw[->] (x) -- node[left] {$P_{xy_2}$} (y2);
+    \draw[->] (x) -- node[right] {$P_{xy_3}$} (y3);
+  \end{tikzpicture}
+\]
+The following proof makes this precise by counting walks.
+
+\begin{proof}
+A \emph{walk} is a finite sequence of vertices $y_0, y_1, \dots, y_k$ in
+which consecutive vertices are adjacent; its probability is
+$P_{y_0 y_1} P_{y_1 y_2} \cdots P_{y_{k-1} y_k}$, the probability that the
+random walk started at $y_0$ begins with it. For vertices $x$, $s$, $t$,
+let $W(x, s, t)$ be the set of walks that
+\begin{enumerate}
+  \item start at $x$,
+  \item end at $s$, and visit $s$ only at the end, and
+  \item do not visit $t$.
+\end{enumerate}
+No walk in $W(x, a, b) \cup W(x, b, a)$ is a proper initial segment of
+another, since each of them stops at its first visit to $\{a, b\}$. So the
+events that the random walk begins with these walks are disjoint, and we
+write $\Pr[W]$ for the sum of the probabilities of the walks in a set $W$.
+The random walk from $x$ visits $a$ before $b$ exactly when it begins with
+a walk in $W(x, a, b)$, and it visits $\{a, b\}$ at all exactly when it
+begins with a walk in $W(x, a, b) \cup W(x, b, a)$. So
+$h_x = \Pr[W(x, a, b)]$. By the next claim, $h_x$ is also the conditional
+probability
+\[
+  \Pr\bigl[ W(x, a, b) \bigm| W(x, a, b) \cup W(x, b, a) \bigr]
+  = \frac{\Pr[W(x, a, b)]}{\Pr[W(x, a, b) \cup W(x, b, a)]}
+\]
+of visiting $a$ before $b$, given that the walk visits $\{a, b\}$.
+
+\begin{claim}\label{L04:claim:A}
+For all vertices $x, y \notin \{a, b\}$,
+\[
+  \Pr\bigl[ W(x, a, b) \cup W(x, b, a) \bigr]
+  = \Pr\bigl[ W(y, a, b) \cup W(y, b, a) \bigr] .
+\]
+\added{In fact, $\Pr\bigl[ W(x, a, b) \cup W(x, b, a) \bigr] = 1$ for
+every vertex $x$.}
+\end{claim}
+
+\begin{proof}
+\added{The probability $\Pr\bigl[ W(x, a, b) \cup W(x, b, a) \bigr]$ is
+the probability that the random walk from $x$ ever visits $\{a, b\}$,
+which is $1$ by \cref{L04:lem:reach}.}
+\end{proof}
+
+\begin{claim}\label{L04:claim:B}
+For every vertex $x \notin \{a, b\}$,
+\[
+  \Pr\bigl[ W(x, a, b) \bigr]
+  = \sum_{y} P_{xy} \Pr\bigl[ W(y, a, b) \bigr] .
+\]
+\end{claim}
+
+\begin{proof}
+\added{Since $x \neq a$, every walk in $W(x, a, b)$ has a second vertex
+$y$, a neighbor of $x$, and removing its first vertex leaves a walk in
+$W(y, a, b)$. Conversely, for each neighbor $y$ of $x$, putting $x$ in
+front of a walk in $W(y, a, b)$ gives a walk in $W(x, a, b)$, since
+$x \notin \{a, b\}$. This bijection multiplies probabilities by $P_{xy}$,
+and $P_{xy} = 0$ when $y$ is not a neighbor of $x$. Here $W(a, a, b)$
+consists of the one-vertex walk $(a)$, of probability $1$, and $W(b, a, b)$ is empty.}
+\end{proof}
+
+Since $h_x = \Pr[W(x, a, b)]$ for every vertex $x$, including $h_a = 1$
+and $h_b = 0$, \cref{L04:claim:B} is exactly the recurrence
+$h_x = \sum_y P_{xy} h_y$ for $x \notin \{a, b\}$.
+\end{proof}
+
+So $h$ is harmonic with respect to the boundary $\{a, b\}$: multiplying the
+recurrence by $C_x$ gives $C_x h_x = \sum_y c_{xy} h_y$, which is the
+condition of \cref{L02:def:harmonic}. We now construct an electrical
+problem that satisfies the same recurrence.
+
+\subsection{The electrical version}
+
+Hold $a$ at voltage $V_a = 1$ and $b$ at voltage $V_b = 0$, and let the
+other voltages float. By Kirchhoff's law (\cref{ch:L02}), for every
+$x \neq a, b$,
+\[
+  V_x = \sum_y \frac{c_{xy}}{C_x} V_y .
+\]
+But $c_{xy} / C_x = P_{xy}$, so $V$ satisfies the same recurrence as $h$,
+with the same boundary values. Hence $h = V$.
+
+\begin{theorem}\label{L04:thm:electrical}
+Let $a \neq b$, and let $V$ be the voltages with $V_a = 1$, $V_b = 0$ and
+$V$ harmonic at every other vertex. Then for every vertex $x$, $V_x$ is the
+probability that the random walk started at $x$ visits $a$ before $b$.
+Equivalently, if the vertices are numbered so that $a = v_1$ and
+$b = v_n$, and $(V_2, \dots, V_{n-1}, i)$ solves
+\[
+  L
+  \begin{pmatrix} 1 \\ V_2 \\ \vdots \\ V_{n-1} \\ 0 \end{pmatrix}
+  =
+  \begin{pmatrix} i \\ 0 \\ \vdots \\ 0 \\ -i \end{pmatrix} ,
+\]
+then $h_{v_k} = V_k$ for every $k$.
+\end{theorem}
+
+\begin{proof}
+The system has exactly one solution by \cref{L02:prop:methods}. By
+\cref{L04:claim:recurrence}, $h$ and $V$ are both harmonic with respect to
+$\{a, b\}$, and they agree on $\{a, b\}$. Since $G$ is connected, $h = V$
+by the uniqueness principle (\cref{L02:cor:uniqueness}).
+\end{proof}
+
+\subsection{Back to the path example}
+
+At each vertex other than $a$ and $b$, the residual current is $0$.
+
+\begin{example}\label{L04:ex:pathvalues}
+Let $G$ be the path $p_0, p_1, \dots, p_5$ with unit conductances, and let
+$a = p_1$, $c = p_2$ and $b = p_5$. The vertex $p_0$ has only the neighbor
+$a$, so $V_{p_0} = V_a = 1$. At $p_2$, $p_3$ and $p_4$, the voltage is the
+average of the voltages at the two neighbors, so the voltage drops by the
+same amount across each of the four edges from $a$ to $b$, namely by
+$\frac14$:
+\begin{center}
+\begin{tikzpicture}[thick, v/.style={circle,fill,inner sep=1.6pt}]
+  \draw (0,0) -- (6,0);
+  \foreach \idx/\val in {0/1, 1/1, 2/\frac34, 3/\frac12, 4/\frac14, 5/0} {
+    \node[v] (q\idx) at (1.2*\idx,0) {};
+    \node[above=3pt] at (q\idx) {$\val$};
+  }
+  \node[below=3pt] at (q1) {$a$};
+  \node[below=3pt] at (q2) {$c$};
+  \node[below=3pt] at (q5) {$b$};
+\end{tikzpicture}
+\end{center}
+In particular, $V_c = \frac34$. A walk from $c$ cannot reach $p_0$ without
+visiting $a$ first, so the probability of visiting $a$ before $b$ from $c$
+is the same as in \cref{L04:ex:path}, where $c$ plays the role of $x$.
+Hence $h_x = \frac34 > \frac12$ there.
+\end{example}
+
+In general, $a$ and $b$ may be replaced by several sources and sinks, that
+is, by two disjoint nonempty sets of vertices, such as $\{a_1, a_2\}$ and
+$\{b_1, b_2\}$ in the grid below. The probability that the walk visits the
+first set before the second is the voltage when every vertex of the first
+set is held at $1$ and every vertex of the second at $0$; the proof of
+\cref{L04:thm:electrical} applies with the boundary
+$\{a_1, a_2, b_1, b_2\}$.
+\begin{center}
+\begin{tikzpicture}[thick, x=0.75cm, y=0.6cm,
+    v/.style={circle,draw,fill=white,inner sep=1.5pt}]
+  \foreach \idx in {0,...,4} {
+    \draw (\idx,0) -- (\idx,4);
+    \draw (0,\idx) -- (4,\idx);
+  }
+  \node[v,label=left:{$a_1$}] at (0,4) {};
+  \node[v,label=above right:{$b_1$}] at (3,3) {};
+  \node[v,label=above left:{$a_2$}] at (1,1) {};
+  \node[v,label=right:{$b_2$}] at (4,1) {};
+\end{tikzpicture}
+\end{center}
+Thus these probabilities, for all starting vertices at once, are computed
+by one Laplacian solve.
+
+\subsection{Interpretation of current for random walk}
+
+Consider one unit of potential current flowing from $a$ to $b$: let $V$
+satisfy $L V = \chi_a - \chi_b$, where $\chi_x$ is the standard basis
+vector of $x$, and let $i_{xy} = c_{xy} (V_x - V_y)$ be the current from
+$x$ to $y$ along the edge $\{x, y\}$. This is the unit potential flow from
+$a$ to $b$ of \cref{ch:L03}. The next theorem says what $i_{xy}$ means
+for the random walk from $a$ to $b$.
+
+\begin{theorem}\label{L04:thm:current}
+Let $a \neq b$, and let $i$ be the unit current flow from $a$ to $b$ as
+above. Consider the random walk started at $a$ and stopped when it first
+visits $b$. For every edge $\{x, y\}$, $i_{xy}$ is the expected net number
+of traversals of the edge from $x$ to $y$: the expected number of steps
+from $x$ to $y$ minus the expected number of steps from $y$ to $x$.
+\end{theorem}
+
+\begin{proof}
+Let $\tau$ be the first time the walk visits $b$; then $\E[\tau]$ is
+finite by \cref{L04:lem:reach}. For each vertex $x$, let $u_x$ be the
+expected number of visits to $x$ before reaching $b$, that is, of times
+$t < \tau$ with $X_t = x$; the start counts as a visit to $a$. Then
+$u_b = 0$, and each $u_x \le \E[\tau]$ is finite.
+
+\paragraph{Step 1: a recurrence for $u$.}
+We leave the following recurrence as homework.
+\begin{homework}\label{L04:hw:visits}
+Show that $u_x = \sum_y u_y P_{yx}$ for every vertex $x \notin \{a, b\}$.
+\end{homework}
+\noindent
+Note that \added{the column sum $\sum_y P_{yx}$ need not equal $1$ (it
+does when all the weighted degrees $C_y$ are equal)}, so in general this is not a convex
+combination.
+\begin{center}
+\begin{tikzpicture}[thick, >=Stealth, v/.style={circle,fill,inner sep=1.6pt}]
+  \node[v] (x) at (0,0) {};
+  \node[above right] at (x) {$x$};
+  \node[v] (y1) at (1.3,0) {};
+  \node[v] (y2) at (-0.15,1.2) {};
+  \node[v] (y3) at (-1.0,-0.8) {};
+  \node[right] at (y1) {$y_1$};
+  \node[above right] at (y2) {$y_2$};
+  \node[below left] at (y3) {$y_3$};
+  \draw[->] (y1) -- (x);
+  \draw[->] (y2) -- (x);
+  \draw[->] (y3) -- (x);
+\end{tikzpicture}
+\end{center}
+
+\paragraph{Step 2: reversibility.}
+Since $c_{xy} = c_{yx}$, for all vertices $x$ and $y$,
+\[
+  C_x P_{xy} = C_x \Bigl( \frac{c_{xy}}{C_x} \Bigr) = c_{xy} = c_{yx}
+  = C_y \Bigl( \frac{c_{yx}}{C_y} \Bigr) = C_y P_{yx} .
+\]
+
+\paragraph{Step 3: a voltage.}
+Set $V'_x = u_x / C_x$ for every vertex $x$. For $x \notin \{a, b\}$,
+Steps 1 and 2 give
+\[
+  u_x = \sum_y u_y P_{yx} = \sum_y \frac{u_y}{C_y}\, C_y P_{yx}
+  = \sum_y V'_y\, C_x P_{xy} ,
+  \qquad\text{so}\qquad
+  V'_x = \sum_y P_{xy} V'_y .
+\]
+Thus $V'$ is harmonic at every $x \notin \{a, b\}$: the residual current
+there is $0$. Its boundary values are $V'_b = 0$ and $V'_a = u_a / C_a$,
+for the correct value of $u_a$.
+
+\paragraph{Step 4: currents count traversals.}
+Let $j_{xy} = c_{xy} (V'_x - V'_y)$ be the current from $x$ to $y$ for the
+voltages $V'$. Then
+\[
+  j_{xy}
+  = \Bigl( \frac{u_x}{C_x} - \frac{u_y}{C_y} \Bigr) c_{xy}
+  = u_x \Bigl( \frac{c_{xy}}{C_x} \Bigr)
+    - u_y \Bigl( \frac{c_{yx}}{C_y} \Bigr)
+  = u_x P_{xy} - u_y P_{yx} .
+\]
+Each visit to $x$ before time $\tau$ is followed by a step to $y$ with
+probability $P_{xy}$, so $u_x P_{xy}$ is the expected number of traversals
+from $x$ to $y$, and $u_y P_{yx}$ is the expected number from $y$ to $x$.
+Hence $j_{xy}$ is the expected net number of traversals from $x$ to $y$.
+
+\paragraph{Step 5: the net current out of $a$ is $1$.}
+We show that $\sum_y j_{ay} = 1$. In every run, the walk starts at $a$ and
+ends at $b \neq a$. Each visit to $a$ before time $\tau$ is followed by a
+step out of $a$, and each visit except the one at time $0$ is preceded by
+a step into $a$; there are no other steps into or out of $a$. After its
+last visit to $a$, the walk leaves $a$ for good:
+\begin{center}
+\begin{tikzpicture}[thick, >=Stealth]
+  \fill (0,0) circle (1.6pt);
+  \node[below=6pt] at (0,0) {$a$};
+  \draw[->] (0,0) .. controls (-1.6,1.0) and (-1.6,-1.0) .. (0,0);
+  \draw[->] (0,0) .. controls (1.6,-1.0) and (1.6,1.0) .. (0,0);
+  \draw[->] (0,0) to[out=95, in=-80] (0.15,1.7);
+  \draw[<-, thin] (0.2,1.0) -- (1.4,1.15) node[right] {last visit};
+\end{tikzpicture}
+\end{center}
+So every run makes exactly one more step out of $a$ than into $a$. All
+these counts are at most $\tau$, so we may take expectations, and Step 4
+gives
+\[
+  \sum_y j_{ay} = \sum_y u_a P_{ay} - \sum_y u_y P_{ya} = 1 .
+\]
+
+\paragraph{Step 6: conclusion.}
+By Steps 3 and 5, $(L V')_x = \sum_y c_{xy} (V'_x - V'_y) = \sum_y j_{xy}$
+is $0$ for $x \notin \{a, b\}$ and $1$ for $x = a$. The entries of $LV'$
+sum to $0$, so $(LV')_b = -1$. Hence $L V' = \chi_a - \chi_b = L V$, so
+$V'$ and $V$ differ by a multiple of $\one$ (\cref{L02:thm:kernel}), and
+$j_{xy} = i_{xy}$ for every edge. By Step 4, this proves the theorem.
+\end{proof}
+
+The proof also computes $u_a$, the expected number of visits to $a$ before
+reaching $b$.
+
+\begin{corollary}\label{L04:cor:ua}
+For $a \neq b$, the walk started at $a$ visits $a$ on average
+$u_a = C_a \cdot \ER_{ab}$ times before reaching $b$, counting the visit
+at time~$0$.
+\end{corollary}
+
+\begin{proof}
+Number the vertices so that $a = v_1$ and $b = v_n$. Solve
+\[
+  L V = \begin{pmatrix} 1 \\ 0 \\ \vdots \\ 0 \\ -1 \end{pmatrix} ,
+\]
+and set $V' = V - V_n \one$, so that $V'_n = 0$ and $LV' = LV$. By Step 6
+of the proof of \cref{L04:thm:current}, the vector $(u_x / C_x)_x$ solves
+the same system and vanishes at $b$. Two solutions differ by a multiple of
+$\one$, which must be $0$ here, so $V'_1 = u_1 / C_1$, that is,
+$u_1 = V'_1 C_1$. Finally, $V'_1 = V_1 - V_n = \ER_{ab}$ by
+\cref{L02:prop:methods,L03:prop:er}. Hence $u_a = C_a \cdot \ER_{ab}$.
+\end{proof}
+
+\subsection{How to compute hitting time}
+
+Fix a vertex $b$, and write $H_x = H(x, b)$ for the hitting time from $x$
+to $b$ (\cref{L04:def:parameters}); it is finite by
+\cref{L04:lem:reach}. Conditioning on the first step gives a recurrence:
+\begin{align*}
+  H_b &= 0 , \\
+  H_x &= 1 + \sum_y P_{xy} H_y \qquad (x \neq b) ,
+\end{align*}
+because the walk takes one step, to $y$ with probability $P_{xy}$, and
+then needs $H_y$ more steps on average.
+
+Think of $H_x$ as a voltage $V_x$. Then $V_b = 0$ and, for $x \neq b$,
+\[
+  V_x = 1 + \sum_y \frac{c_{xy}}{C_x} V_y ,
+  \qquad\text{that is,}\qquad
+  \underbrace{C_x V_x - \sum_y c_{xy} V_y}_{(LV)_x}
+  = \underbrace{C_x}_{\text{residual current}} .
+\]
+These are $n - 1$ constraints. Number the vertices so that $b = v_n$, and
+let $C = \sum_x C_x$ be the total conductance. The entries of $LV$ sum to
+$0$, so the remaining row is
+$(LV)_n = -\sum_{x \neq v_n} C_x = C_n - C$. Hence $V = H$ satisfies
+\[
+  L V =
+  \begin{pmatrix} C_1 \\ \vdots \\ C_{n-1} \\ C_n - C \end{pmatrix} ,
+  \qquad V_n = 0 .
+\]
+
+\begin{algorithm}[Hitting times to $v_n$]\label{L04:alg:hitting}
+Input: a connected graph $G$ with symmetric conductances.
+Output: $H(x, v_n)$ for every vertex $x$.
+\begin{enumerate}
+  \item Solve
+        \[
+          L V = \begin{pmatrix} C_1 \\ \vdots \\ C_{n-1} \\ C_n - C \end{pmatrix} .
+        \]
+  \item Replace $V$ by $V - V_n \one$, so that $V_n = 0$.
+  \item Return $V_x$ as $H(x, v_n)$, for every vertex $x$.
+\end{enumerate}
+\end{algorithm}
+
+The algorithm is correct. The right-hand side sums to $0$, so it is
+orthogonal to $\Ker(L) = \Span\{\one\}$; since $L$ is symmetric, the
+system has a solution, and any two solutions differ by a multiple of
+$\one$ (\cref{L02:thm:kernel}). The vector of hitting times is the
+solution with $V_n = 0$.
+
+\subsection{Commute time}
+
+\begin{theorem}\label{L04:thm:commute}
+Let $G$ be a connected graph with symmetric conductances, let $a \neq b$,
+let $C = \sum_x C_x = 2 \sum_{\text{edges } e} c_e$ be its total
+conductance, and let $\ER_{ab}$ be the effective resistance between $a$ and
+$b$ (\cref{ch:L03}). Then the commute time between $a$ and $b$ is
+\[
+  K(a, b) = C \cdot \ER_{ab} .
+\]
+\added{If every edge has conductance $1$, then $C = 2m$, and so}
+$K(a, b) = 2m \, \ER_{ab}$.
+\end{theorem}
+
+\begin{proof}
+The total conductance is $2 \sum_e c_e$ because each edge contributes its
+conductance to $C_x$ at both of its ends. Number the vertices so that
+$a = v_1$ and $b = v_n$.
+
+\paragraph{Solution 1.}
+Solve
+\[
+  L V^b = \begin{pmatrix} C_1 \\ C_2 \\ \vdots \\ C_n - C \end{pmatrix} ,
+  \qquad
+  L V^a = \begin{pmatrix} C_1 - C \\ C_2 \\ \vdots \\ C_n \end{pmatrix} .
+\]
+By \cref{L04:alg:hitting}, and by the same algorithm with the roles of
+$v_1$ and $v_n$ exchanged,
+\[
+  H(1, n) = V^b_1 - V^b_n
+  \qquad\text{and}\qquad
+  H(n, 1) = V^a_n - V^a_1 ;
+\]
+these differences do not depend on which solutions we take. Setting
+$V = V^b - V^a$, the commute time is
+\[
+  K(1, n) = H(1, n) + H(n, 1)
+  = (V^b - V^a)_1 - (V^b - V^a)_n = V_1 - V_n .
+\]
+
+\paragraph{Solution 2.}
+Only $V^b - V^a$ matters, and
+\[
+  L (V^b - V^a) = L V^b - L V^a
+  = \begin{pmatrix} C_1 \\ \vdots \\ C_n - C \end{pmatrix}
+  - \begin{pmatrix} C_1 - C \\ \vdots \\ C_n \end{pmatrix}
+  = \begin{pmatrix} C \\ 0 \\ \vdots \\ 0 \\ -C \end{pmatrix}
+  = C \begin{pmatrix} 1 \\ 0 \\ \vdots \\ 0 \\ -1 \end{pmatrix} .
+\]
+So it suffices to solve
+\[
+  L V = \begin{pmatrix} 1 \\ 0 \\ \vdots \\ 0 \\ -1 \end{pmatrix}
+\]
+and return $C (V_1 - V_n)$, since $C V$ differs from $V^b - V^a$ by a
+multiple of $\one$. But $V_1 - V_n = \ER_{1n}$ by
+\cref{L02:prop:methods,L03:prop:er}. Hence
+$K(a, b) = C \cdot \ER_{ab}$.
+\end{proof}
+
+\begin{example}\label{L04:ex:star}
+Let $G$ be the star with center $a$ and $n - 1$ leaves, with unit
+conductances, and let $b$ be a leaf.
+\begin{center}
+\begin{tikzpicture}[thick, baseline=(c.base),
+    v/.style={circle,draw,fill=white,inner sep=1.4pt}]
+  \node[v] (c) at (0,0) {};
+  \node[above left=0pt and 2pt, font=\small] at (c) {$a$};
+  \foreach \ang in {0,60,120,180,240,300} {
+    \node[v] (l\ang) at (\ang:1.1) {};
+    \draw (c) -- (l\ang);
+  }
+  \node[above right=0pt] at (l0) {$b$};
+\end{tikzpicture}
+\end{center}
+A unit current from $a$ to $b$ flows entirely through the edge $ab$: each
+other leaf lies on a single edge and has net current $0$, so that edge
+carries no current. Hence $\ER_{ab} = 1$. There are
+$m = n - 1$ edges, so \cref{L04:thm:commute} gives
+\[
+  K(a, b) = 2(n - 1) .
+\]
+\end{example}
+
+\subsection{Another example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[thick, >=Stealth, x=2cm,
+    v/.style={circle,fill,inner sep=1.6pt},
+    every node/.style={font=\small}]
+  \draw (0,0) -- (4,0);
+  \foreach \k/\inj/\volt in {0/1/16, 1/2/15, 2/2/12, 3/2/7} {
+    \node[v] at (\k,0) {};
+    \draw[->] (\k,1.0) node[above] {$\inj$} -- (\k,0.15);
+    \node[below=4pt] at (\k,0) {$\mathbf{\volt}$};
+  }
+  \node[v] at (4,0) {};
+  \draw[->] (4,0.15) -- (4,1.0) node[above] {$7$};
+  \node[below=4pt] at (4,0) {$\mathbf{0}$};
+  \foreach \k/\cur in {0/1, 1/3, 2/5, 3/7} {
+    \draw[->, thin] (\k+0.3,0.3) -- node[above] {$\cur$} (\k+0.7,0.3);
+  }
+  \node[left=6pt] at (0,0) {$a$};
+  \node[right=6pt] at (4,0) {$b$};
+  \node[left] at (-0.35,1.15) {injected};
+  \node[left] at (-0.35,-0.45) {voltage};
+\end{tikzpicture}
+\caption{Hitting times to $b$ on the path with unit conductances. Above
+the vertices: the injected currents ($7$ units leave at $b$). Above the
+edges: the edge currents. Below the vertices, in bold: the voltages,
+which are the hitting times to $b$.}
+\label{L04:fig:pathcommute}
+\end{figure}
+
+\begin{example}\label{L04:ex:pathcommute}
+Let $G$ be the path $a = p_0, p_1, p_2, p_3, p_4 = b$ with unit
+conductances, so $m = 4$ and $C = 8$. To compute the hitting times to
+$b$, \cref{L04:alg:hitting} injects the currents $C_x = 1, 2, 2, 2$ at
+$p_0, \dots, p_3$ and the current $C_b - C = 1 - 8 = -7$ at $b$; that is,
+$7$ units leave at $b$ (\cref{L04:fig:pathcommute}). By Kirchhoff's law,
+the current on the edge from $p_k$ to $p_{k+1}$ is the total current
+injected at $p_0, \dots, p_k$, which gives $1, 3, 5, 7$. With unit
+conductances, the voltage drop across each edge equals its current, so
+with $V_b = 0$ the voltages at $p_3, p_2, p_1, p_0$ are
+\[
+  7 , \qquad 7 + 5 = 12 , \qquad 12 + 3 = 15 , \qquad 15 + 1 = 16 .
+\]
+These voltages are the hitting times to $b$; in particular
+$H(a, b) = 16$. Reflecting the path exchanges $a$ and $b$, so
+$H(b, a) = 16$ as well, and the commute time is $K(a, b) = 32$. This
+agrees with \cref{L04:thm:commute}: four unit resistors in series have
+$\ER_{ab} = 4$ (\cref{L02:hw:series}), and
+\[
+  K(a, b) = 2m \, \ER_{ab} = 2 \cdot 4 \cdot 4 = 32 .
+\]
+\end{example}

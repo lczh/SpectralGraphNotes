@@ -1,0 +1,317 @@
+\section{Energy and Rayleigh's Monotonicity Law}\label{ch:L03}
+\chaptersource{Lecture of January 17, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture continues the electrical view of a graph from \cref{ch:L02}.
+We define the energy dissipated in a network and split the space of all
+flows into potential flows and circulations, which are orthogonal with
+respect to the resistances. From this splitting we prove Thomson's
+principle: among all unit flows between two vertices, the potential flow,
+which is the electrical current, has the least energy, and this energy is
+the effective resistance. Rayleigh's monotonicity law follows: increasing
+the resistances cannot decrease an effective resistance.
+
+Throughout the lecture, $G$ is a connected graph on the vertices
+$v_1, \dots, v_n$, with $n \ge 2$, whose edge set $E$ consists of $m$
+edges $e_1, \dots, e_m$, each with a fixed orientation. Edge $e_k$ has conductance $c_k > 0$ and
+resistance $R_k = 1/c_k$. As in \cref{ch:L02}, $B$ is the $n \times m$
+boundary operator, $L = B C B^{\top}$ is the Laplacian, and
+\[
+  C =
+  \begin{pmatrix}
+    c_1 & & 0 \\
+    & \ddots & \\
+    0 & & c_m
+  \end{pmatrix} ,
+  \qquad
+  R =
+  \begin{pmatrix}
+    R_1 & & 0 \\
+    & \ddots & \\
+    0 & & R_m
+  \end{pmatrix} ,
+  \qquad
+  R C = I .
+\]
+For a vertex $x$, $\chi_x \in \R^n$ is the standard basis vector with
+entry $1$ at $x$.
+
+\subsection{Current and energy (power dissipation)}
+
+In mechanics, the rate at which energy is spent (the power) is force times
+speed. In a circuit, the corresponding product is voltage times current.
+Consider a single resistor of conductance $C$ and resistance $R = 1/C$,
+with voltage $V$ across it and current $i$ through it:
+\begin{center}
+\begin{circuitikz}[american]
+  \draw (0,1.6) to[R, l=$C/R$] (2.4,1.6) to[short, i=$i$] (2.4,0)
+        -- (1.95,0) to[battery1, l_=$V$] (0.45,0) -- (0,0) -- (0,1.6);
+\end{circuitikz}
+\end{center}
+The energy it dissipates per unit time is
+\begin{align*}
+  \mathcal{E}
+  &= V \cdot i \\
+  &= C V^2 && \text{since } i = C V, \\
+  &= i^2 R && \text{since } V = i R .
+\end{align*}
+As is customary in this subject, we call $\mathcal{E}$ simply the
+\emph{energy}.
+
+Now consider a network with voltages $V \in \R^n$. The current from $x$ to
+$y$ along an edge is $i_{xy} = c_{xy} (V_x - V_y)$, and the energy of the
+network is the sum of the energies of its resistors:
+\[
+  \mathcal{E}
+  = \frac{1}{2} \sum_{x,y} \abs{i_{xy}} \cdot \abs{V_x - V_y} ,
+\]
+where the sum runs over ordered pairs of adjacent vertices; each edge
+appears twice, which the factor $\frac12$ corrects. Since
+$\abs{i_{xy}} \cdot \abs{V_x - V_y} = c_{xy} (V_x - V_y)^2$, the energy is
+the quadratic form of the Laplacian (\cref{ch:L02}):
+\[
+  V^{\top} L V = V^{\top} B C B^{\top} V = (B^{\top} V)^{\top} C (B^{\top} V)
+  = \sum_{\text{edges } (x,y)} c_{xy} (V_x - V_y)^2 = \mathcal{E} .
+\]
+In terms of the vector $f = C B^{\top} V$ of edge currents, $RC = I$ gives
+\[
+  f^{\top} R f = V^{\top} B C R C B^{\top} V = V^{\top} B C B^{\top} V
+  = V^{\top} L V ,
+\]
+so the energy is also $\sum_k R_k f_k^2$, the sum of $i^2 R$ over the
+resistors.
+
+\subsection{Two types of flow}
+
+\begin{definition}\label{L03:def:flow}
+A \emph{flow} on $G$ is a function $f \colon E \to \R$ on the oriented
+edges, that is, a vector $f \in \R^m$. The value $f_e$ is the amount
+flowing along $e$ \added{from its head to its tail, the sign convention
+used for currents in \cref{ch:L02}}; a negative value means flow in the
+opposite direction. For a vertex $x$, the \emph{net flow} \added{out of}
+$x$ is
+\[
+  f_x \coloneqq (Bf)_x
+  = \sum_{e \text{ with head } x} f_e - \sum_{e \text{ with tail } x} f_e ,
+\]
+the total flow \added{leaving $x$ toward} its neighbors.
+\end{definition}
+
+The set of all flows is the $m$-dimensional vector space $\R^m$. It
+contains two important subspaces.
+
+\begin{definition}\label{L03:def:potential}
+The \emph{potential flows} are the flows produced by voltages:
+\[
+  P_G \coloneqq \{ C B^{\top} V \mid V \in \R^n \} .
+\]
+\end{definition}
+
+Since $G$ is connected, $P_G$ is an $(n-1)$-dimensional space.
+\added{Indeed, $C$ is invertible, so $\dim P_G = \rank(B^{\top})$.
+Moreover, $B^{\top} x = 0$ if and only if $x$ has equal entries at the two
+ends of every edge, which for a connected graph means that
+$x \in \Span\{\one\}$. Hence $\rank(B^{\top}) = n - 1$.}
+
+\begin{definition}\label{L03:def:circulation}
+The \emph{circulations} are the flows with net flow $0$ at every vertex:
+\[
+  C_G \coloneqq \{ f \in \R^m \mid B f = 0 \} .
+\]
+\end{definition}
+
+\begin{lemma}\label{L03:lem:circdim}
+The space $C_G$ of circulations has dimension $m - n + 1$.
+\end{lemma}
+
+\begin{proof}
+Fix a spanning tree $T$ of $G$, and call the edges in $E \setminus T$ the
+\emph{nontree edges}.
+\begin{enumerate}
+  \item $C_G$ is a subspace of $\R^m$, since it is the kernel of $B$.
+  \item A spanning tree has $n - 1$ edges, so
+        $\abs{E \setminus T} = m - n + 1$.
+  \item Every flow on the nontree edges can be extended to a circulation.
+        \added{For a nontree edge $e$ from $u$ to $w$, the path in $T$ from
+        $w$ to $u$ forms a cycle together with $e$. Let $\gamma_e$ be the
+        flow that sends one unit around this cycle, through $e$ in the
+        direction of $e$: it is $+1$ on the cycle edges oriented along the
+        direction of travel, $-1$ on the cycle edges oriented against it,
+        and $0$ elsewhere. At each vertex of the cycle one unit arrives and
+        one unit leaves, so $B \gamma_e = 0$. Moreover, $\gamma_e$ is $1$
+        on $e$ and $0$ on every other nontree edge. Hence, for given values
+        $g_e$ on the nontree edges, the circulation
+        $\sum_{e \in E \setminus T} g_e \gamma_e$ takes the value $g_e$ on
+        each nontree edge $e$.}
+  \item If $f, g \in C_G$, then
+        $f \restriction (E \setminus T) = g \restriction (E \setminus T)$
+        if and only if $f = g$. \added{Indeed, $h = f - g$ is a circulation
+        that vanishes on the nontree edges. Suppose that $h \neq 0$. The
+        edges $e$ with $h_e \neq 0$ all lie in $T$, so they form a
+        nonempty forest, and a nonempty forest has a vertex $x$ that lies
+        on exactly one of its edges, say $e$. Then
+        $(Bh)_x = \pm h_e \neq 0$, which contradicts $h \in C_G$.}
+\end{enumerate}
+By items 3 and 4, restricting a circulation to the nontree edges is a
+linear bijection from $C_G$ onto $\R^{E \setminus T}$. Hence
+$\dim C_G = \abs{E \setminus T} = m - n + 1$.
+\end{proof}
+
+The two subspaces are orthogonal with respect to the inner product given
+by $R$.
+
+\begin{claim}\label{L03:claim:orth}
+If $f_c \in C_G$ and $g_p \in P_G$, then $f_c^{\top} R g_p = 0$.
+\end{claim}
+
+\begin{proof}
+There is a $V \in \R^n$ such that $g_p = C B^{\top} V$. Since $RC = I$ and
+$B f_c = 0$,
+\[
+  f_c^{\top} R g_p = f_c^{\top} R C B^{\top} V = f_c^{\top} B^{\top} V
+  = (B f_c)^{\top} V = 0^{\top} V = 0 . \qedhere
+\]
+\end{proof}
+
+\begin{proposition}\label{L03:prop:decomp}
+Every flow $f \in \R^m$ can be written in exactly one way as
+\[
+  f = f_c + f_p ,
+  \qquad f_c \in C_G ,\ f_p \in P_G .
+\]
+\end{proposition}
+
+\begin{proof}
+If $f \in C_G \cap P_G$, then $f^{\top} R f = 0$ by \cref{L03:claim:orth},
+and $f = 0$ because $R$ is diagonal with positive entries. So the sum
+$C_G + P_G$ is direct, and its dimension is
+$(m - n + 1) + (n - 1) = m$ by \cref{L03:lem:circdim} and the dimension of
+$P_G$. Hence $C_G \oplus P_G = \R^m$.
+\end{proof}
+
+\begin{definition}\label{L03:def:unitflow}
+Let $a \neq b$ be vertices. A flow $f$ is a \emph{unit flow} from $a$ to
+$b$ if
+\begin{enumerate}
+  \item \added{$f_a = -f_b = 1$}, and
+  \item $f_x = 0$ for every vertex $x \neq a, b$,
+\end{enumerate}
+that is, if \added{$B f = \chi_a - \chi_b$}: one unit leaves $a$, one unit arrives
+at $b$, and flow is conserved at every other vertex.
+\end{definition}
+
+\begin{lemma}\label{L03:lem:unitpotential}
+\added{Let $a \neq b$.} There is exactly one unit potential flow from $a$ to
+$b$, \added{namely $f = C B^{\top} V$ for any $V \in \R^n$ with
+$L V = \chi_a - \chi_b$.}
+\end{lemma}
+
+\begin{proof}
+\added{A potential flow $C B^{\top} V$ is a unit flow from $a$ to $b$ if
+and only if $B C B^{\top} V = L V = \chi_a - \chi_b$. By
+\cref{L02:prop:methods}, applied with $a$ and $b$ in the roles of $v_1$ and
+$v_n$, such vectors $V$ exist, and any two of them differ by a multiple of
+$\one$. Since $B^{\top} \one = 0$, adding a multiple of $\one$ to $V$ does
+not change $C B^{\top} V$.}
+\end{proof}
+
+\subsection{Thomson's principle}
+
+\begin{theorem}[Thomson's principle]\label{L03:thm:thomson}
+Let $a \neq b$ be vertices, let $f$ be the unit potential flow from $a$ to
+$b$, and let $g$ be any unit flow from $a$ to $b$. Then
+\[
+  f^{\top} R f \le g^{\top} R g .
+\]
+\end{theorem}
+
+\begin{proof}
+We first show that $g = f + f_c$ for a circulation $f_c$. By
+\cref{L03:prop:decomp}, $g = g_p + f_c$ with $g_p \in P_G$ and
+$f_c \in C_G$. \added{Since $B f_c = 0$, we have $B g_p = B g = \chi_a - \chi_b$,}
+so $g_p$ is a unit potential flow from $a$ to $b$. By
+\cref{L03:lem:unitpotential}, $g_p = f$. Now $f_c^{\top} R f = 0$ by
+\cref{L03:claim:orth}, so
+\begin{align*}
+  g^{\top} R g
+  &= (f + f_c)^{\top} R (f + f_c) \\
+  &= f^{\top} R f + 2 f_c^{\top} R f + f_c^{\top} R f_c \\
+  &= f^{\top} R f + f_c^{\top} R f_c \\
+  &\ge f^{\top} R f ,
+\end{align*}
+where the last step holds because $R$ is diagonal with positive entries.
+\end{proof}
+
+In words, among all unit flows from $a$ to $b$, the potential flow, which
+is the electrical current, dissipates the least energy. Its energy is the
+effective resistance.
+
+\begin{definition}\label{L03:def:er}
+For vertices $a \neq b$, let $f_p$ be the unit potential flow from $a$ to
+$b$. The \emph{effective resistance} from $a$ to $b$ is
+\[
+  \ER_{ab} \coloneqq f_p^{\top} R f_p .
+\]
+\end{definition}
+
+This agrees with the effective resistance $R_{ab}$ of \cref{ch:L02}, so
+either description can serve as the definition.
+
+\begin{proposition}\label{L03:prop:er}
+\added{Let $a \neq b$, and let $V \in \R^n$ satisfy
+$L V = \chi_a - \chi_b$. Then $\ER_{ab} = \ER_{ba} = V_a - V_b = R_{ab}$.}
+\end{proposition}
+
+\begin{proof}
+\added{By \cref{L03:lem:unitpotential}, $f_p = C B^{\top} V$. As in the
+computation of the energy above,
+\[
+  \ER_{ab} = f_p^{\top} R f_p = V^{\top} L V
+  = V^{\top} (\chi_a - \chi_b) = V_a - V_b .
+\]
+The vector $-V$ satisfies $L(-V) = \chi_b - \chi_a$, so the same
+computation with $a$ and $b$ exchanged gives
+$\ER_{ba} = (-V_b) - (-V_a) = V_a - V_b$. By Method 2 of \cref{ch:L02}
+(\cref{L02:prop:methods}, with $a = v_1$ and $b = v_n$),
+$R_{ab} = V_a - V_b$.}
+\end{proof}
+
+\subsection{Rayleigh's monotonicity law}
+
+Let $R$ and $\bar{R}$ be two assignments of positive resistances to the
+edges of $G$, and let $G_R$ and $G_{\bar{R}}$ be the resulting networks.
+They have the same vertices, edges and orientations, and hence the same
+boundary operator $B$. Write $\ER_{ab}$ and $\overline{\ER}_{ab}$ for the
+effective resistances in $G_R$ and in $G_{\bar{R}}$, and write
+$\bar{R} \ge R$ if $\bar{R}_e \ge R_e$ for every edge $e$.
+
+\begin{theorem}[Rayleigh's monotonicity law]\label{L03:thm:rayleigh}
+If $\bar{R} \ge R$, then $\overline{\ER}_{ab} \ge \ER_{ab}$ for all
+vertices $a \neq b$.
+\end{theorem}
+
+\begin{proof}
+Let $f$ be the unit potential flow from $a$ to $b$ in $G_R$, and $g$ the
+one in $G_{\bar{R}}$. Whether a flow is a unit flow from $a$ to $b$
+depends only on $B$, so $g$ is also a unit flow from $a$ to $b$ in $G_R$.
+Hence
+\begin{align*}
+  \overline{\ER}_{ab} = g^{\top} \bar{R} g
+  &= \sum_{e} g_e^2 \bar{R}_e \\
+  &\ge \sum_{e} g_e^2 R_e && \text{since } \bar{R} \ge R, \\
+  &\ge \sum_{e} f_e^2 R_e && \text{by Thomson's principle in } G_R, \\
+  &= f^{\top} R f = \ER_{ab} . \qedhere
+\end{align*}
+\end{proof}
+
+\begin{homework}\label{L03:hw:metric}
+For vertices $a \neq b$ let $R_{ab}$ be the effective resistance between
+them, and set $R_{aa} = 0$. Show that $(a, b) \mapsto R_{ab}$ is a metric
+on the vertices of $G$, that is, for all vertices $a$, $b$, $c$:
+\begin{enumerate}
+  \item $R_{ab} \ge 0$;
+  \item $R_{ab} = 0$ if and only if $a = b$;
+  \item $R_{ab} = R_{ba}$;
+  \item $R_{ac} \le R_{ab} + R_{bc}$.
+\end{enumerate}
+\end{homework}

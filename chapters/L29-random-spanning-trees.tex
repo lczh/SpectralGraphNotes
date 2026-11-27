@@ -1,0 +1,196 @@
+\section{Generating Random Spanning Trees via Random Walks}\label{ch:L29}
+\chaptersource{Lecture of April 15, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+A random walk on a connected graph that runs until it has visited every
+vertex leaves behind a spanning tree: the edges by which it first entered
+the vertices. This lecture shows that, on an undirected graph, this forward
+tree is a uniform random spanning tree, which is the WalkTree algorithm of
+\cref{ch:L28}, due to Aldous~\cite{aldous1990random} and
+Broder~\cite{broder1989generating}. The proof compares the forward tree,
+built from first visits, with the last-visited tree of \cref{ch:L28},
+built from last visits. Reversing time exchanges the two, and the Markov
+chain tree theorem (\cref{L28:thm:mctt}) gives the distribution of the last-visited tree.
+
+Throughout this lecture, $G = (V, E)$ is a connected undirected graph with
+unit weights and $n \ge 2$ vertices, and $d_i$ is the degree of vertex $i$.
+We identify each vertex with its index. The random walk
+$X_0, X_1, X_2, \dots$ moves from $i$ to a uniformly random neighbor, so
+$P_{ij} = 1/d_i$ for every edge $(i, j)$, and $X_j$ is the vertex visited
+at time $j$. Its stationary distribution is $\pi_1, \dots, \pi_n$. We use
+the notation of \cref{ch:L28}. Spanning trees are rooted and convergent,
+that is, every edge points toward the root; $\mathcal{T}(G)$ is the set of
+all of them (\cref{L28:def:trees}), $w_{ij} = P_{ij}$, and
+$w(T) = \prod_{e \in T} w(e)$ (\cref{L28:def:wT}). The last-visited tree
+$B_t$ has an edge from each vertex $i \ne X_t$ visited by time $t$ along
+the edge by which the walk last left $i$, and it is rooted at $X_t$. The
+cover time $C$ is the first time at which every vertex has been visited.
+After the cover time, $B_t, B_{t+1}, \dots$ is a Markov chain on
+$\mathcal{T}(G)$ with a single recurrent class (\cref{L28:thm:recurrent}).
+We write $\sigma(T)$ for its stationary probability of the tree $T$; for
+every starting distribution of the walk,
+\[
+  \sigma(T) = \lim_{N \to \infty} \frac{1}{N} \sum_{0 \le t \le N}
+  \Pr[B_t = T] .
+\]
+
+\subsection{Forward trees}
+
+\begin{definition}[Forward tree]\label{L29:def:forward}
+Let $t \ge 0$, and let $\bar{V}_t$ be the set of vertices visited by time
+$t$. For $i \in \bar{V}_t$, let
+\[
+  f(i, t) \coloneqq \min \{ j : 0 \le j \le t,\ X_j = i \}
+\]
+be the time of the first visit to $i$. The \emph{forward tree} $F_t$ has
+the vertex set $\bar{V}_t$ and the edges
+\[
+  \bigl( X_{f(i,t)}, X_{f(i,t)-1} \bigr) , \qquad
+  i \in \bar{V}_t \setminus \{X_0\} .
+\]
+\end{definition}
+
+Since $X_{f(i,t)} = i$, each visited vertex $i \ne X_0$ has exactly one
+edge, which leads to the vertex from which the walk first entered $i$. That
+vertex was visited earlier than $i$, so $F_t$ is a tree convergent to the
+root $X_0$. The set $\bar{V}_t$ plays the role it has in the definition of
+$B_t$. After the cover time no vertex is visited for the first time, so
+$F_t = F_C$ for every $t \ge C$.
+
+\begin{example}\label{L29:ex:forward}
+Consider the walk
+\[
+  \begin{array}{c|cccccccccc}
+    t   & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\ \hline
+    X_t & 2 & 7 & 1 & 8 & 2 & 8 & 1 & 8 & 2 & 8
+  \end{array}
+\]
+The tree $F_2$ has the edges $(7, 2)$ and $(1, 7)$, and $F_3$ adds the edge
+$(8, 1)$. The walk visits no new vertex after time $3$, so $F_t = F_3$ for
+$3 \le t \le 9$; in particular $F_6 = F_3$. Edges point toward the root
+$X_0 = 2$.
+\begin{center}
+\begin{tikzpicture}[>=Stealth, thick, every node/.style={font=\small}]
+  \node at (-0.7, 2.3) {$F_2$};
+  \node (a2) at (0.0, 0.0) {$2$};
+  \node (a7) at (0.3, 1.0) {$7$};
+  \node (a1) at (0.6, 2.0) {$1$};
+  \draw[->] (a7) -- (a2);
+  \draw[->] (a1) -- (a7);
+  \node at (2.1, 2.3) {$F_3$};
+  \node (b2) at (2.7, -0.7) {$2$};
+  \node (b7) at (3.0,  0.3) {$7$};
+  \node (b1) at (3.3,  1.3) {$1$};
+  \node (b8) at (3.6,  2.3) {$8$};
+  \draw[->] (b7) -- (b2);
+  \draw[->] (b1) -- (b7);
+  \draw[->] (b8) -- (b1);
+  \node at (4.9, 2.0) {$\cdots$};
+  \begin{scope}[gray]
+    \node at (5.6, 2.0) {$F_6$};
+    \node (c2) at (6.3, -0.7) {$2$};
+    \node (c7) at (6.6,  0.3) {$7$};
+    \node (c1) at (6.9,  1.3) {$1$};
+    \node (c8) at (7.2,  2.3) {$8$};
+    \draw[->] (c7) -- (c2);
+    \draw[->] (c1) -- (c7);
+    \draw[->] (c8) -- (c1);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\end{example}
+
+\subsection{Uniform random spanning trees from the cover time}
+
+\begin{theorem}\label{L29:thm:cover}
+Start the walk from the stationary distribution $\pi$, and let $C$ be its
+cover time. Then for every $T \in \mathcal{T}(G)$,
+\[
+  \added{\lim_{t \to \infty} \Pr[B_t = T]} = \Pr[F_C = T]
+  = \frac{w(T)}{\sum_{T' \in \mathcal{T}(G)} w(T')} .
+\]
+\end{theorem}
+
+\begin{proof}
+Random walks on undirected graphs are reversible:
+\[
+  P_{ij} \pi_i = P_{ji} \pi_j \qquad \text{for all } i, j .
+\]
+Applying this once for each step, for every $k \ge 0$ and all vertices
+$u_0, \dots, u_k$,
+\[
+  \Pr[X_0 = u_0, \dots, X_k = u_k \mid \pi]
+  = \Pr[X_0 = u_k, \dots, X_k = u_0 \mid \pi] ,
+\]
+and therefore
+\begin{equation}\label{L29:eq:reverse}
+  \Pr[B_k = T \mid \pi] = \Pr[F_k = T \mid \pi]
+  \qquad \text{for every fixed } k \ge 0 .
+\end{equation}
+\added{Indeed, reversing a walk turns each last visit into a first visit.
+If the last visit to $i \ne u_k$ in $u_0, \dots, u_k$ is at time $\ell$,
+then in the reversed walk the first visit to $i$ is at time $k - \ell$,
+preceded by $u_{\ell+1}$. So $B_k$ of the walk $u_0, \dots, u_k$ is $F_k$
+of the reversed walk $u_k, \dots, u_0$, with the same root $u_k$, and the
+two walks have the same probability.}
+
+\added{Since $G$ is connected, $C < \infty$ with probability $1$, and
+$F_t = F_C$ for all $t \ge C$. Hence $\Pr[F_t = T \mid \pi]$ converges to
+$\Pr[F_C = T \mid \pi]$ as $t \to \infty$, and by \eqref{L29:eq:reverse}
+so does $\Pr[B_t = T \mid \pi]$. A Ces\`aro average of a convergent
+sequence has the same limit}, so
+\begin{align*}
+  \sigma(T)
+  &= \lim_{N \to \infty} \frac{1}{N} \sum_{0 \le t \le N}
+     \Pr[B_t = T \mid \pi] \\
+  &= \lim_{N \to \infty} \frac{1}{N} \sum_{0 \le t \le N}
+     \Pr[F_t = T \mid \pi] \\
+  &= \added{\Pr[F_C = T \mid \pi]} .
+\end{align*}
+\added{The proof of the Markov chain tree theorem (\cref{L28:thm:mctt})
+shows that
+\[
+  \sigma(T) = \frac{w(T)}{\sum_{T' \in \mathcal{T}(G)} w(T')} .
+\]}
+\end{proof}
+
+\begin{remark}\label{L29:rem:limit}
+\added{The limit cannot be replaced by the value at the cover time. On the
+path $1 - 2 - 3$, the last vertex to be visited for the first time is an
+end vertex, so $B_C$ is never rooted at $2$. The tree $T$ rooted at $2$,
+however, has $w(T) = P_{12} P_{32} = 1$, and the other two trees have
+weight $1/2$, so $w(T) / \sum_{T'} w(T') = 1/2$.}
+\end{remark}
+
+\begin{corollary}\label{L29:cor:rooted}
+Let the random walk on $G$ start at a vertex $i$, and
+\added{let $C$ be its cover time}. Then $F_C$ is a uniform random spanning
+tree rooted at $i$.
+\end{corollary}
+
+\begin{proof}
+\added{Every forward tree is rooted at $X_0$. Hence for $T$ rooted at $i$,
+\[
+  \Pr[F_C = T \mid X_0 = i] = \frac{\Pr[F_C = T \mid \pi]}{\pi_i} ,
+\]
+which by \cref{L29:thm:cover} is proportional to $w(T)$.} A tree rooted at
+$i$ has exactly one edge out of each vertex $j \ne i$, and that edge has
+weight $P_{jk} = 1/d_j$. Hence
+\[
+  w(T) = \prod_{j \ne i} \frac{1}{d_j} = d_i \Big/ \prod_{j \in V} d_j ,
+\]
+which does not depend on $T$. Thus all trees rooted at $i$ have the same
+probability.
+\end{proof}
+
+\begin{corollary}\label{L29:cor:unrooted}
+Under the hypotheses of \cref{L29:cor:rooted}, the tree $F_C$ with the
+directions of its edges forgotten is a uniform random spanning tree of $G$.
+\end{corollary}
+
+\begin{proof}
+Directing every edge toward $i$ is a one-to-one correspondence between the
+spanning trees of $G$ and the spanning trees rooted at $i$, and forgetting
+the directions is its inverse. The claim follows from
+\cref{L29:cor:rooted}.
+\end{proof}

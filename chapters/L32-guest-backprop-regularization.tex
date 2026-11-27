@@ -1,0 +1,289 @@
+\section{Guest: Backpropagation, Generalization, Regularization, ML on Graphs}\label{ch:L32}
+\chaptersource{Lecture of April 22, 2020, the second of three guest lectures
+by Zico Kolter. Transcribed from his handwritten notes.}
+
+This second guest lecture continues \cref{ch:L31}. We first compute the
+gradient of the loss of a neural network by the chain rule, organized as
+backpropagation. We then separate the training loss from the expected
+loss, which is what generalization is about, and penalize
+$\norm{\theta}_2^2$ in the training problem. Finally, we set up machine
+learning on graphs, where a penalty built from the normalized Laplacian
+encourages the predictions to vary smoothly along the edges. Graph
+convolutional networks, the last item of the outline for this lecture,
+are the subject of \cref{ch:L33}.
+
+\subsection{Backpropagation}
+
+Our goal is to compute the gradient of the loss of the two-layer network
+of Example~\ref{L31:ex:nn} with respect to $b_1$:
+\[
+  \nabla_{b_1} \ell(h_\theta(x), y)
+  = \nabla_{b_1} \log\Bigl(1 + \exp\bigl(-y \cdot
+    (W_2\, \sigma(W_1 x + b_1) + b_2)\bigr)\Bigr) .
+\]
+This is just the multivariate chain rule, and it can be automated
+completely; the automated version is called \emph{automatic
+differentiation}.
+
+More generally, consider a network with $k \ge 2$ layers:
+\begin{equation}\label{L32:eq:layers}
+  z_1 \coloneqq x , \qquad
+  z_{i+1} = \sigma(W_i z_i + b_i) \quad
+  \text{for } \added{i = 1, \dots, k - 1} , \qquad
+  h_\theta(x) = z_{k+1} \added{= W_k z_k + b_k} .
+\end{equation}
+The hidden layers $z_2, \dots, z_k$ lie in $\R^d$, so $W_1 \in \R^{d \times n}$,
+$W_i \in \R^{d \times d}$ for $2 \le i \le k - 1$, $W_k \in \R^{1 \times d}$,
+$b_i \in \R^d$ for $i < k$, and $b_k \in \R$; in particular, $z_{k+1}$ is a
+scalar. \added{As in the two-layer network, the last layer has no
+nonlinearity, and for $k = 2$ the network \eqref{L32:eq:layers} is exactly
+that network.} The nonlinearity $\sigma$ is differentiable. We collect the
+entries of all the $W_i$ and $b_i$ in one parameter vector
+$\theta \in \R^N$ and want $\nabla_\theta \ell(h_\theta(x), y)$.
+
+\begin{definition}[Jacobian]\label{L32:def:jacobian}
+Let $f \colon \R^p \to \R^q$ be differentiable at $\theta \in \R^p$. The
+\emph{Jacobian} of $f$ at $\theta$ is the $q \times p$ matrix
+\[
+  \frac{\partial f}{\partial \theta} =
+  \begin{bmatrix}
+    \dfrac{\partial f_1}{\partial \theta_1} &
+    \dfrac{\partial f_1}{\partial \theta_2} & \cdots \\[2ex]
+    \dfrac{\partial f_2}{\partial \theta_1} & & \\
+    \vdots & &
+  \end{bmatrix} ,
+  \qquad\text{that is,}\qquad
+  \Bigl( \frac{\partial f}{\partial \theta} \Bigr)_{ij}
+  = \frac{\partial f_i}{\partial \theta_j} .
+\]
+For $q = 1$, the Jacobian is the row vector
+$\partial f / \partial \theta = (\nabla_\theta f)^{\top}$.
+\end{definition}
+
+The chain rule says that Jacobians multiply under composition. Hence,
+\added{for a parameter vector $\theta$ of one of the layers
+$1, \dots, k - 1$, which reaches $z_{k+1}$ only through $z_k$,}
+\[
+  \frac{\partial \ell}{\partial \theta}
+  = \frac{\partial \ell}{\partial z_{k+1}}
+    \cdot \frac{\partial z_{k+1}}{\partial z_k}
+    \cdot \frac{\partial z_k}{\partial \theta} .
+\]
+The middle factors are computed one layer at a time. \added{For $i < k$,} write
+\[
+  z_{i+1} = \sigma(\tilde{z}_{i+1}) , \qquad
+  \tilde{z}_{i+1} \coloneqq W_i z_i + b_i ;
+\]
+since $\sigma$ acts entrywise,
+\[
+  \frac{\partial z_{i+1}}{\partial z_i}
+  = \underbrace{\frac{\partial z_{i+1}}{\partial \tilde{z}_{i+1}}}_{\diag(\sigma'(\tilde{z}_{i+1}))}
+    \cdot
+    \underbrace{\frac{\partial \tilde{z}_{i+1}}{\partial z_i}}_{W_i} .
+\]
+\added{For the last layer, $\partial z_{k+1} / \partial z_k = W_k$.} The
+same reasoning, applied once per layer, gives the gradient with respect
+to the parameters of every layer.
+
+\begin{proposition}\label{L32:prop:backprop}
+\added{Let $1 \le j \le k$, and let $\theta_j \in \R^{N_j}$ be the vector of
+the entries of $W_j$ and $b_j$. Then
+\[
+  \frac{\partial \ell}{\partial \theta_j}
+  = \frac{\partial \ell}{\partial z_{k+1}}
+    \cdot \frac{\partial z_{k+1}}{\partial z_k}
+    \cdots \frac{\partial z_{j+2}}{\partial z_{j+1}}
+    \cdot \frac{\partial z_{j+1}}{\partial \theta_j} ,
+\]
+where for $j = k$ the right side is
+$\frac{\partial \ell}{\partial z_{k+1}} \cdot
+\frac{\partial z_{k+1}}{\partial \theta_k}$.}
+\end{proposition}
+
+\begin{proof}
+\added{The parameters $\theta_j$ enter the computation
+\eqref{L32:eq:layers} only in $z_{j+1}$, and for $i > j$ the vector
+$z_{i+1}$ depends on $\theta_j$ only through $z_i$. Applying the chain rule
+to the composition of $\theta_j \mapsto z_{j+1}$, the maps
+$z_i \mapsto z_{i+1}$ for $i = j + 1, \dots, k$, and
+$z_{k+1} \mapsto \ell$ gives the product.}
+\end{proof}
+
+With the sizes of the factors marked, for $1 \le j < k$ (when
+$j = k - 1$, the $d \times d$ factors are absent),
+\[
+  \underbrace{\frac{\partial \ell}{\partial \theta_j}}_{1 \times N_j}
+  = \underbrace{\frac{\partial \ell}{\partial z_{k+1}}}_{\added{1 \times 1}}
+    \cdot \underbrace{\frac{\partial z_{k+1}}{\partial z_k}}_{\added{1 \times d}}
+    \cdot \underbrace{\frac{\partial z_k}{\partial z_{k-1}}}_{d \times d}
+    \cdots
+    \underbrace{\frac{\partial z_{j+1}}{\partial \theta_j}}_{d \times N_j} .
+\]
+We evaluate this product from left to right. After every factor but the
+first and the last, the partial product is a row vector of length $d$: by
+the chain rule, it is $\partial \ell / \partial z_i$ for the current
+index $i$. So every step
+multiplies a row vector by a Jacobian, a \emph{vector-Jacobian product},
+and no two Jacobians are ever multiplied together. This is
+\emph{reverse-mode automatic differentiation}. It caches some intermediate
+results as needed: \added{the forward pass stores the vectors
+$\tilde{z}_{i+1}$ that the factors $\diag(\sigma'(\tilde{z}_{i+1}))$ need,
+and the row vectors $\partial \ell / \partial z_{k+1}, \partial \ell /
+\partial z_k, \dots$ are computed once and serve every layer, since by
+Proposition~\ref{L32:prop:backprop} $\partial \ell / \partial \theta_j$ is
+$\partial \ell / \partial z_{j+1}$ times
+$\partial z_{j+1} / \partial \theta_j$.}
+
+\subsection{Generalization}
+
+We train by solving the training problem
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \frac{1}{m} \sum_{i=1}^{m} \ell\bigl(h_\theta(x^{(i)}), y^{(i)}\bigr) ,
+\]
+but its value is a bad evaluation metric. What we want is
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \E_{(x, y) \sim \mathcal{D}} \bigl[ \ell(h_\theta(x), y) \bigr] .
+\]
+To measure this, we draw new data $(x'^{(i)}, y'^{(i)})$,
+$i = 1, \dots, m'$, independently from $\mathcal{D}$: the \emph{test set}.
+A better evaluation metric is the \emph{test loss}
+\[
+  \frac{1}{m'} \sum_{i=1}^{m'} \ell\bigl(h_\theta(x'^{(i)}), y'^{(i)}\bigr) .
+\]
+\added{The training loss is a poor estimate of the expected loss because
+$\theta$ was chosen to make it small. The parameters do not depend on the
+test set, so the expectation of the test loss over the draw of the test
+set equals $\E_{(x, y) \sim \mathcal{D}} [\ell(h_\theta(x), y)]$.}
+
+\subsection{Regularization}
+
+\emph{Regularization} trades off the loss on the training set against the
+complexity of $h_\theta$. We measure the complexity by
+$\norm{\theta}_2^2$ and, for a parameter $\lambda > 0$, solve
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \frac{1}{m} \sum_{i=1}^{m} \ell\bigl(h_\theta(x^{(i)}), y^{(i)}\bigr)
+  + \lambda \norm{\theta}_2^2 .
+\]
+The gradient of $\lambda \norm{\theta}_2^2$ is $2 \lambda \theta$, so a
+gradient step on one pair $(x, y)$ becomes
+\begin{align*}
+  \theta &\coloneqq \theta - \alpha\bigl(\nabla_\theta \ell(h_\theta(x), y)
+     + 2 \lambda \theta\bigr) \\
+  &= (1 - 2 \alpha \lambda)\, \theta
+     - \alpha\, \nabla_\theta \ell(h_\theta(x), y) .
+\end{align*}
+
+Neural networks typically do not need regularization. They have
+many more parameters than data points, and they do overfit the training
+data; for reasons that are not understood, their test performance is
+still good.
+
+\subsection{ML on graphs}
+
+In machine learning on graphs, the data are inputs $x^{(i)} \in \R^n$ and
+outputs $y^{(i)} \in \{-1, +1\}$, $i = 1, \dots, m$, together with an
+undirected graph $G = (V, E)$ on the vertex set $V = \{1, \dots, m\}$, one
+vertex per data point. We represent $G$ by its symmetric adjacency matrix
+$A \in \R_{\ge 0}^{m \times m}$.
+
+In the \emph{semi-supervised} variant, every vertex has an input
+$x^{(i)} \in \R^n$, but the outputs $y^{(i)}$ are known only for $i$ in a
+set $\mathcal{Y} \subseteq \{1, \dots, m\}$ of labeled vertices. The
+hypothesis is still a map $h_\theta \colon \R^n \to \R$.
+
+\subsubsection{Laplacian regularization}
+
+To use the graph, we add to the training problem a penalty that is small
+when $h_\theta$ is smooth on $G$:
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \frac{1}{m} \sum_{i=1}^{m} \ell\bigl(h_\theta(x^{(i)}), y^{(i)}\bigr)
+  + \lambda\, g(\text{smoothness of $h_\theta$ on $G$}) .
+\]
+The predictions $h_\theta(x^{(i)})$ sit on the vertices of $G$
+(\cref{L32:fig:smooth}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[thick,
+  vtx/.style={circle, draw, inner sep=1pt, minimum size=7mm, font=\scriptsize}]
+  \node[vtx, label={left:$h_\theta(x^{(1)})$}]  (a) at (0,0)     {$x^{(1)}$};
+  \node[vtx, label={above:$h_\theta(x^{(2)})$}] (b) at (1.8,1.4) {$x^{(2)}$};
+  \node[vtx] (c) at (2.9,-0.2) {};
+  \node[vtx] (d) at (4.6,0.7)  {};
+  \draw (a) -- (b) -- (c) -- (d);
+\end{tikzpicture}
+\caption{Predictions $h_\theta(x^{(i)})$ sit on the nodes of $G$.}
+\label{L32:fig:smooth}
+\end{figure}
+
+To make the penalty concrete, stack the predictions at all the inputs,
+written $X$ collectively, into a vector, and take the normalized Laplacian
+of $G$:
+\[
+  h = h_\theta(X) \coloneqq
+  \begin{bmatrix}
+    h_\theta(x^{(1)}) \\ h_\theta(x^{(2)}) \\ \vdots \\ h_\theta(x^{(m)})
+  \end{bmatrix} \in \R^m ,
+  \qquad
+  L = I - D^{-1/2} A D^{-1/2} .
+\]
+Here $D$ is the diagonal matrix of degrees, $D_{ii} = \sum_j A_{ij}$, and
+$L$ is the matrix written $\NLap$ in other lectures. \added{We assume that
+every vertex has positive degree, so that $D^{-1/2}$ exists.} We then
+solve
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \frac{1}{m} \sum_{i=1}^{m} \ell\bigl(h_\theta(x^{(i)}), y^{(i)}\bigr)
+  + \lambda\, h^{\top} L h .
+\]
+
+\begin{lemma}\label{L32:lem:smoothness}
+\added{For every $h \in \R^m$,
+\[
+  h^{\top} L h = \sum_{i < j} A_{ij}
+  \Bigl( \frac{h_i}{\sqrt{D_{ii}}} - \frac{h_j}{\sqrt{D_{jj}}} \Bigr)^2 \ge 0 .
+\]
+If $G$ is connected, then $h^{\top} L h = 0$ if and only if $h$ is a
+multiple of $D^{1/2} \one$.}
+\end{lemma}
+
+\begin{proof}
+\added{Set $u = D^{-1/2} h$. By the symmetry of $A$,
+\[
+  h^{\top} L h = h^{\top} h - u^{\top} A u
+  = \sum_{i, j} A_{ij} u_i^2 - \sum_{i, j} A_{ij} u_i u_j
+  = \frac{1}{2} \sum_{i, j} A_{ij} (u_i - u_j)^2 ,
+\]
+which is the stated sum. It vanishes if and only if $u_i = u_j$ for every
+edge $\{i, j\}$. If $G$ is connected, this means that $u$ is a multiple of
+$\one$, that is, $h = D^{1/2} u$ is a multiple of $D^{1/2} \one$.}
+\end{proof}
+
+The parameter $\lambda$ interpolates between two extremes. As
+$\lambda \to 0$, the predictions $h_\theta(x^{(i)})$ tend to the
+traditional ML predictions, those of the problem without the penalty. As
+$\lambda \to \infty$, the penalty forces $h^{\top} L h$ toward $0$, so by
+Lemma~\ref{L32:lem:smoothness} \added{(for $G$ connected)}
+$h_\theta(x^{(i)}) \to \added{c \sqrt{D_{ii}}}$ for all $i$, for some
+constant $c$. \added{This limit is a constant vector only when $G$ is
+regular.} For intermediate $\lambda$, the penalty encourages $h$ to be a
+smooth function on $G$, in the hope of better generalization.
+
+\subsubsection{Semi-supervised setting revisited}
+
+In the semi-supervised setting, only the labeled vertices contribute to
+the loss:
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \frac{1}{\abs{\mathcal{Y}}} \sum_{i \in \mathcal{Y}}
+  \ell\bigl(h_\theta(x^{(i)}), y^{(i)}\bigr) + \lambda\, h^{\top} L h .
+\]
+Here $h \in \R^m$ is the full vector of predictions, with
+$h_i = h_\theta(x^{(i)})$ also for the unlabeled vertices
+$i \notin \mathcal{Y}$, which enter only through the penalty. It is also
+possible to let the entries $h_i$ float away from $h_\theta(x^{(i)})$,
+treating $h$ as a separate variable, to encourage additional smoothness.

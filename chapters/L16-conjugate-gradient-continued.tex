@@ -1,0 +1,422 @@
+\section{Conjugate Gradient Continued}\label{ch:L16}
+\chaptersource{Lecture of February 24, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture develops the conjugate gradient (CG) method for $Ax = b$
+with $A$ symmetric positive definite. The iterative methods of
+\cref{ch:L14,ch:L15}, started at $0$, produce iterates in the Krylov
+subspaces $\mathcal{K}_n = \langle b, Ab, \dots, A^{n-1} b \rangle$, and CG
+finds the point of $\mathcal{K}_n$ closest to the solution in the
+$A$-norm. We state the CG algorithm and its invariants (orthogonal
+gradients, $A$-orthogonal search directions), give its form with one
+matrix-vector product per iteration, and prove that CG minimizes the
+$A$-norm of the error over $\mathcal{K}_n$ and finds the exact solution
+of an $N \times N$ system in at most $N$ iterations. Writing the error as a
+polynomial in $A$ applied to the initial error and choosing a Chebyshev
+polynomial, we show that after $n$ iterations CG has reduced the $A$-norm
+of the error by the factor
+$2 \bigl(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\bigr)^n$ of
+Chebyshev acceleration (\cref{ch:L14}).
+
+Throughout this lecture, $A$ is an $N \times N$ symmetric positive
+definite (SPD) matrix, $b \in \R^N$ is nonzero, and $\bar{x} = A^{-1} b$,
+so that $A\bar{x} = b$. As in \cref{ch:L15},
+$F(x) = \frac{1}{2} x^{\top} A x - x^{\top} b$, its gradient is
+$\nabla F(x) = Ax - b$, and $\norm{y}_A = \sqrt{y^{\top} A y}$ is the
+$A$-norm.
+
+\subsection{Krylov subspaces}\label{L16:sec:krylov}
+
+Let $x^{(0)}$ be an initial guess for the solution of $Ax = b$.
+
+\begin{definition}\label{L16:def:krylov}
+For $n \ge 1$, the \emph{$n$th Krylov subspace} is
+\[
+  \mathcal{K}_n = \langle b, Ab, A^2 b, \dots, A^{n-1} b \rangle ,
+\]
+the span of the vectors listed, \added{and $\mathcal{K}_0 = \{0\}$}. If
+$x^{(0)} \neq 0$, we consider instead the affine space
+$x^{(0)} + \added{\mathcal{K}_n(A, r_0)}$, the \emph{Krylov space},
+\added{where $r_0 = b - A x^{(0)}$ and
+$\mathcal{K}_n(A, r_0) = \langle r_0, A r_0, \dots, A^{n-1} r_0 \rangle$
+is the Krylov subspace of $r_0$ in place of $b$}.
+\end{definition}
+
+We assume that $x^{(0)} = 0$. The spaces are nested:
+$\mathcal{K}_0 \subseteq \mathcal{K}_1 \subseteq \mathcal{K}_2 \subseteq \cdots$.
+The following claim explains why the spaces $\mathcal{K}_n$ are of
+interest.
+
+\begin{claim}\label{L16:claim:krylov}
+Consider an iterative method of the form
+\[
+  x^{(n+1)} = \alpha_n x^{(n)} + \beta_n\bigl(b - A x^{(n)}\bigr),
+\]
+with real numbers $\alpha_n$, $\beta_n$ and $x^{(0)} = 0$. Then
+$x^{(n)} \in \mathcal{K}_n$ for every $n \ge 0$.
+\end{claim}
+
+\begin{proof}
+Induction on $n$. For $n = 0$, $x^{(0)} = \added{0 \in \mathcal{K}_0}$.
+
+\begin{claim}\label{L16:claim:step}
+If $x \in \mathcal{K}_n$, then $A x \in \mathcal{K}_{n+1}$.
+\end{claim}
+
+Indeed, if
+\[
+  x = a_0 b + a_1 A b + \cdots + a_{\added{n-1}} A^{\added{n-1}} b ,
+  \quad\text{then}\quad
+  A x = a_0 A b + a_1 A^2 b + \cdots + a_{\added{n-1}} A^{\added{n}} b ,
+\]
+so $A x \in \mathcal{K}_{n+1}$. Now if $x^{(n)} \in \mathcal{K}_n$, then
+$x^{(n)}$, $b$ and $A x^{(n)}$ all lie in $\mathcal{K}_{n+1}$, and hence so
+does $x^{(n+1)}$.
+\end{proof}
+
+Thus all these methods do is find a point $x^{(n)} \in \mathcal{K}_n$.
+The best would be to find
+\[
+  x^{(n)} = \argmin_{x \in \mathcal{K}_n} \norm{\bar{x} - x}_2 ,
+\]
+but we do not know how to do this efficiently, since $\bar{x}$ is unknown.
+The next best thing is
+\[
+  x^{(n)} = \argmin_{x \in \mathcal{K}_n} \norm{\bar{x} - x}_A .
+\]
+This we can do, and the method is called \emph{conjugate gradient}.
+\added{The reason is that
+$\norm{\bar{x} - x}_A^2 = 2F(x) + \bar{x}^{\top} b$ by the expansion in
+\cref{ch:L15}, so minimizing it does not require knowing $\bar{x}$.}
+
+\subsection{Conjugate gradient}\label{L16:sec:cg}
+
+CG has two design goals:
+\begin{enumerate}
+  \item the step directions should be $A$-orthogonal;
+  \item each step size should minimize $F$ along the step direction, as in
+  \cref{ch:L15}.
+\end{enumerate}
+
+\begin{algorithm}[$\mathrm{CG}(Ax = b)$]\label{L16:alg:cg}
+\leavevmode
+\begin{description}
+  \item[Init:] $x_0 = 0$, $g_0 = A x_0 - b = -b$, $d_0 = -g_0$, and
+  \[
+    x_1 = x_0 + \alpha_0 d_0, \qquad \text{where} \quad
+    \alpha_0 = \frac{g_0^{\top} g_0}{g_0^{\top} A g_0} .
+  \]
+  \item[Iteration:] for $k = 1, 2, \dots$, compute $g_k = A x_k - b$; if
+  $g_k = 0$, stop and return $x_k$. Otherwise compute
+  \begin{align*}
+    \beta_k &= \frac{g_k^{\top} A d_{k-1}}{d_{k-1}^{\top} A d_{k-1}} && \text{(correction)} \\
+    d_k &= -g_k + \beta_k d_{k-1} && \text{(direction)} \\
+    \alpha_k &= -\frac{g_k^{\top} d_k}{d_k^{\top} A d_k} && \text{(step size)} \\
+    x_{k+1} &= x_k + \alpha_k d_k && \text{(new guess)}
+  \end{align*}
+\end{description}
+\end{algorithm}
+
+Here $g_k$ is the gradient of $F$ at $x_k$. The choice of $\beta_k$ makes
+$d_k^{\top} A d_{k-1} = -g_k^{\top} A d_{k-1} + \beta_k d_{k-1}^{\top} A
+d_{k-1} = 0$, and $\alpha_k$ is the step size of \cref{ch:L15} that
+minimizes $F(x_k + \alpha d_k)$; for $k = 0$ it reduces to $\alpha_0$,
+since $d_0 = -g_0$. The first step is defined because $g_0 = -b \neq 0$.
+
+\begin{theorem}\label{L16:thm:A}
+Run CG on $Ax = b$, with $A$ SPD and $b \neq 0$. Let $k \ge 1$, and
+suppose that $g_0, \dots, g_{k-1}$ are nonzero, so that $x_1, \dots, x_k$
+and $d_0, \dots, d_{k-1}$ are defined. Then
+\begin{align*}
+  \mathcal{K}_k &= \langle x_1, \dots, x_k \rangle = \langle d_0, \dots, d_{k-1} \rangle, \\
+  \langle g_0, \dots, g_{k-1} \rangle &= \langle b, \dots, A^{k-1} b \rangle, \\
+  g_k^{\top} g_j &= 0 \quad \text{for all } j < k,
+\end{align*}
+and, if $g_k \neq 0$, also $d_k^{\top} A d_j = 0$ for all $j < k$.
+\end{theorem}
+
+The proof is much easier using the one-matrix-vector form of CG below. It
+is an induction on $k$, which we do not give here; see
+\cite[Chapter~38]{trefethen1997numerical}.
+
+\begin{remark}\label{L16:rem:A}
+\added{We use three consequences of \cref{L16:thm:A}. First,
+$g_k \perp \mathcal{K}_k$, because $g_k$ is orthogonal to
+$g_0, \dots, g_{k-1}$, which span $\mathcal{K}_k$. Second,
+$\dim \mathcal{K}_k = k$, because $g_0, \dots, g_{k-1}$ are nonzero and
+pairwise orthogonal. Third, if $g_k \neq 0$, then $d_k \neq 0$: since
+$d_{k-1} \in \mathcal{K}_k$, we have $g_k^{\top} d_{k-1} = 0$, so
+$\norm{d_k}^2 = \norm{g_k}^2 + \beta_k^2 \norm{d_{k-1}}^2 > 0$. In
+particular, the divisions in CG are well defined.}
+\end{remark}
+
+\subsection{The one-matrix-vector form of CG}\label{L16:sec:onemv}
+
+\begin{algorithm}[1-matrix-vector CG]\label{L16:alg:onemv}
+\leavevmode
+\begin{description}
+  \item[Init:] $x_0 = 0$, $g_0 = -b$, and $d_0 = \added{-g_0}$.
+  \item[Iteration:] for $n = 1, 2, \dots$, while $g_{n-1} \neq 0$:
+  \begin{enumerate}
+    \item $\alpha_n = g_{n-1}^{\top} g_{n-1} \big/ d_{n-1}^{\top} A d_{n-1}$
+      \hfill (step size)
+    \item $x_n = x_{n-1} + \alpha_n d_{n-1}$ \hfill (approximate solution)
+    \item $g_n = g_{n-1} + \alpha_n A d_{n-1}$ \hfill (gradient)
+    \item $\beta_n = g_n^{\top} g_n \big/ g_{n-1}^{\top} g_{n-1}$ \hfill (improvement)
+    \item $d_n = \added{-g_n} + \beta_n d_{n-1}$ \hfill (search direction)
+  \end{enumerate}
+\end{description}
+\end{algorithm}
+
+The work per iteration is
+\begin{itemize}
+  \item one matrix-vector product, $A d_{n-1}$, used in steps 1) and 3);
+  \item two inner products, $g_n^{\top} g_n$ and $d_{n-1}^{\top} A d_{n-1}$;
+\end{itemize}
+plus a few vector additions and scalings. We prove one property of the
+iteration.
+
+\begin{claim}\label{L16:claim:gradient}
+In \cref{L16:alg:onemv}, $g_n = A x_n - b$ for every $n$.
+\end{claim}
+
+\begin{proof}
+Induct on $n$. For $n = 0$: $g_0 = -b$ and $x_0 = 0$, so
+$g_0 = A x_0 - b$. Assume the claim for $n - 1$. Then
+\begin{align*}
+  A x_n - b &= A\bigl(x_{n-1} + \alpha_n d_{n-1}\bigr) - b \\
+            &= A x_{n-1} - b + \alpha_n A d_{n-1} \\
+            &= g_{n-1} + \alpha_n A d_{n-1} \\
+            &= g_n . \qedhere
+\end{align*}
+\end{proof}
+
+\begin{remark}\label{L16:rem:same}
+\added{\Cref{L16:alg:onemv} computes the same iterates as \cref{L16:alg:cg}:
+$x_n$, $g_n$ and $d_n$ agree, and the step size $\alpha_n$ of
+\cref{L16:alg:onemv} is the step size $\alpha_{n-1}$ of \cref{L16:alg:cg}.
+Suppose that both have produced the same vectors up to index $n - 1$. By
+\cref{L16:rem:A}, $g_{n-1}^{\top} d_{n-2} = 0$ if $n \ge 2$ (and
+$d_0 = -g_0$ if $n = 1$), so
+$-g_{n-1}^{\top} d_{n-1} = g_{n-1}^{\top} g_{n-1}$, and the CG step size
+for $d_{n-1}$ equals the $\alpha_n$ of step 1). Then $x_n$ agrees, and so
+does $g_n = A x_n - b$, by \cref{L16:claim:gradient}. By step 3),
+$A d_{n-1} = (g_n - g_{n-1}) / \alpha_n$, and $g_n^{\top} g_{n-1} = 0$ by
+\cref{L16:thm:A}; hence $g_n^{\top} A d_{n-1} = g_n^{\top} g_n / \alpha_n$
+and $d_{n-1}^{\top} A d_{n-1} = g_{n-1}^{\top} g_{n-1} / \alpha_n$, so the
+correction $\beta_n$ of CG equals the $\beta_n$ of step 4), and $d_n$
+agrees.}
+\end{remark}
+
+\begin{theorem}\label{L16:thm:B}
+Run CG on $Ax = b$, where $A$ is an $N \times N$ SPD matrix and
+$b \neq 0$, and let $\varepsilon_n = \bar{x} - x_n$.
+\begin{enumerate}
+  \item If $g_0, \dots, g_{n-1}$ are nonzero ($n \ge 1$), then $x_n$ is
+  the unique point of $\mathcal{K}_n$ that minimizes $\norm{\bar{x} - x}_A$
+  over $x \in \mathcal{K}_n$.
+  \item $\norm{\varepsilon_n}_A \le \norm{\varepsilon_{n-1}}_A$ whenever
+  $x_n$ is defined.
+  \item There exists $n \le N$ such that $\varepsilon_n = 0$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof of 1)]
+By \cref{L16:thm:A}, $x_n \in \mathcal{K}_n$. Let $x \in \mathcal{K}_n$ be
+arbitrary, and set
+\[
+  \Delta = x_n - x \qquad\text{and}\qquad
+  \varepsilon = \bar{x} - x = \varepsilon_n + \Delta .
+\]
+\begin{center}
+\begin{tikzpicture}[scale=1.0, dot/.style={circle,fill,inner sep=1.1pt},
+  lab/.style={gray,font=\footnotesize}]
+  \draw (0,0) -- (3.0,0.1) -- (4.6,1.6) -- (1.6,1.6) -- cycle;
+  \node[lab] at (0.75,0.35) {$\mathcal{K}_n$};
+  \coordinate (x) at (2.35,0.75);
+  \coordinate (xn) at (3.25,1.05);
+  \coordinate (xb) at (2.85,3.1);
+  \draw (x) -- (xn) (x) -- (xb) (xn) -- (xb);
+  \node[dot] at (x) {}; \node[below] at (x) {$x$};
+  \node[dot] at (xn) {}; \node[right] at (xn) {$x_n$};
+  \node[dot] at (xb) {}; \node[above] at (xb) {$\bar{x}$};
+  \node[lab] (e) at (1.75,2.55) {$\varepsilon$};
+  \draw[lab,->] (e) to[bend left=25] (2.55,1.85);
+  \node[lab] (en) at (3.95,2.6) {$\varepsilon_n$};
+  \draw[lab,->] (en) to[bend right=25] (3.1,2.0);
+  \node[lab] (D) at (4.4,0.45) {$\Delta$};
+  \draw[lab,->] (D) to[bend left=25] (2.95,0.82);
+\end{tikzpicture}
+\end{center}
+Then
+\[
+  \norm{\varepsilon}_A^2 = (\varepsilon_n + \Delta)^{\top} A (\varepsilon_n + \Delta)
+  = \varepsilon_n^{\top} A \varepsilon_n + \Delta^{\top} A \Delta
+    + 2 \varepsilon_n^{\top} A \Delta .
+\]
+Now $A\varepsilon_n = A(\bar{x} - x_n) = b - A x_n = -g_n$, so
+$2 \varepsilon_n^{\top} A \Delta = -2 g_n^{\top} \Delta = 0$, since
+$\Delta \in \mathcal{K}_n$ and $g_n \perp \mathcal{K}_n$
+(\cref{L16:rem:A}). Thus
+\[
+  \norm{\varepsilon}_A^2 = \norm{\varepsilon_n}_A^2 + \Delta^{\top} A \Delta .
+\]
+Since $A$ is positive definite, $\Delta^{\top} A \Delta > 0$ whenever
+$x \neq x_n$, and then $\norm{\varepsilon}_A^2 > \norm{\varepsilon_n}_A^2$.
+\end{proof}
+
+\begin{proof}[Proof of 2)]
+Since $x_{n-1} \in \mathcal{K}_{n-1} \subseteq \mathcal{K}_n$, part~1)
+gives $\norm{\varepsilon_n}_A \le \norm{\bar{x} - x_{n-1}}_A
+= \norm{\varepsilon_{n-1}}_A$.
+\end{proof}
+
+\begin{proof}[Proof of 3)]
+By the Cayley--Hamilton theorem, there exists $n \le N$ such that
+$\bar{x} \in \mathcal{K}_n$. \added{Indeed, let
+$p(z) = z^N + c_{N-1} z^{N-1} + \cdots + c_0$ be the characteristic
+polynomial of $A$. Then $p(A) = 0$ and $c_0 = (-1)^N \det A \neq 0$, so
+$A^{-1} = -c_0^{-1}\bigl(A^{N-1} + c_{N-1} A^{N-2} + \cdots + c_1 I\bigr)$,
+and $\bar{x} = A^{-1} b \in \mathcal{K}_N$.} If CG stops at some step
+$k < N$, then $g_k = 0$ and $\varepsilon_k = 0$. Otherwise $x_N$ is
+defined, and by part~1) it minimizes $\norm{\bar{x} - x}_A$ over
+$\mathcal{K}_N$, which contains $\bar{x}$; so $\varepsilon_N = 0$.
+\end{proof}
+
+We now turn to polynomials.
+
+\begin{definition}\label{L16:def:polys}
+For $n \ge 1$, let
+$\mathcal{P}_n = \{ P(z) \mid P(0) = 1 \text{ and } \deg(P) \le n - 1 \}$.
+\end{definition}
+
+\subsection{CG and polynomial approximation}\label{L16:sec:poly}
+
+The problem is to find a polynomial $P_n$ such that $P_n(0) = 1$ and
+$\deg(P_n) \mathrel{\added{\le}} n$, to minimize $\norm{P_n(A)}_A$, the operator norm
+of $P_n(A)$ with respect to the $A$-norm. The next theorem shows that CG
+solves this problem for the particular initial error
+$\varepsilon_0 = \bar{x} - x_0 = \bar{x}$, which is nonzero.
+
+\begin{theorem}\label{L16:thm:C}
+Run CG, and suppose that $g_0, \dots, g_{n-1}$ are nonzero ($n \ge 1$).
+Then there exists a unique $P_n \in \mathcal{P}_{n+1}$ such that
+\begin{enumerate}
+  \item $\varepsilon_n = \bar{x} - x_n = P_n(A)\, \varepsilon_0$, and
+  \item \[
+    \frac{\norm{\varepsilon_n}_A}{\norm{\varepsilon_0}_A}
+    = \inf_{P \in \mathcal{P}_{\added{n+1}}} \frac{\norm{P(A)\, \varepsilon_0}_A}{\norm{\varepsilon_0}_A}
+    \le \inf_{P \in \mathcal{P}_{\added{n+1}}} \max_{\lambda \in \lambda(A)} \abs{P(\lambda)} .
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof of 1)]
+By \cref{L16:thm:A}, $x_n \in \mathcal{K}_n$, where $x_0 = 0$. Thus
+$x_n = Q_{n-1}(A)\, b$ for some polynomial $Q_{n-1}(z)$ with
+$\deg(Q_{n-1}) \le n - 1$. Consider
+\[
+  P_n(z) = 1 - z \cdot Q_{n-1}(z), \qquad \deg(P_n) \le n ;
+\]
+since $P_n(0) = 1$, we have $P_n \in \mathcal{P}_{n+1}$.
+
+\begin{claim}\label{L16:claim:errorpoly}
+$\varepsilon_n = P_n(A)\, \varepsilon_0$, where $\varepsilon_0 = \bar{x}$.
+\end{claim}
+
+Indeed,
+\begin{align*}
+  P_n(A)\, \varepsilon_0 &= \bigl(I - A\, Q_{n-1}(A)\bigr) \bar{x}
+  = \bar{x} - Q_{n-1}(A)(A\bar{x}) \\
+  &= \bar{x} - Q_{n-1}(A)\, b
+  = \bar{x} - x_n = \varepsilon_n .
+\end{align*}
+\added{For uniqueness, suppose that $P \in \mathcal{P}_{n+1}$ also satisfies
+$P(A)\, \varepsilon_0 = \varepsilon_n$. Since $P(0) = P_n(0) = 1$, we can
+write $P_n(z) - P(z) = z R(z)$ with $\deg(R) \le n - 1$, and then
+$0 = R(A)\, A\bar{x} = R(A)\, b$. By \cref{L16:rem:A}, the vectors
+$b, Ab, \dots, A^{n-1} b$ are linearly independent, so $R = 0$ and
+$P = P_n$.}
+\end{proof}
+
+\begin{proof}[Proof of 2)]
+($=$) Every $P \in \mathcal{P}_{n+1}$ can be written as
+$P(z) = 1 - z Q(z)$ with $\deg(Q) \le n - 1$, and the computation in the
+claim shows $P(A)\, \varepsilon_0 = \bar{x} - Q(A)\, b$, where $Q(A)\, b$
+ranges over all of $\mathcal{K}_n$. So the infimum is the minimum of
+$\norm{\bar{x} - x}_A / \norm{\varepsilon_0}_A$ over $x \in \mathcal{K}_n$,
+which by part~1) of \cref{L16:thm:B} is attained at $x = x_n$.
+
+($\le$) Write $\varepsilon_0 = \sum_j a_j v_j$, where $v_1, \dots, v_N$
+are orthonormal eigenvectors of $A$ with eigenvalues
+$\lambda_1, \dots, \lambda_N$. For every polynomial $P$,
+\[
+  P(A)\, \varepsilon_0 = \sum_j a_j P(\lambda_j)\, v_j .
+\]
+Thus
+\[
+  \norm{\varepsilon_0}_A^2 = \sum_j a_j^2 \lambda_j, \qquad
+  \norm{P(A)\, \varepsilon_0}_A^2 = \sum_j a_j^2 \lambda_j P(\lambda_j)^2 ,
+\]
+and so
+\[
+  \frac{\norm{P(A)\, \varepsilon_0}_A^2}{\norm{\varepsilon_0}_A^2}
+  = \frac{\sum_j a_j^2 \lambda_j P(\lambda_j)^2}{\sum_j a_j^2 \lambda_j}
+  \le \max_{\lambda \in \lambda(A)} \abs{P(\lambda)}^2 .
+\]
+Taking the infimum over $P \in \mathcal{P}_{n+1}$ gives the inequality.
+\end{proof}
+
+\begin{theorem}\label{L16:thm:cgrate}
+Let $\kappa = \lmax(A) / \lmin(A)$. For CG solving $Ax = b$, with $A$ SPD
+and $b \neq 0$, and for every $n$ such that $x_n$ is defined,
+\[
+  \frac{\norm{\varepsilon_n}_A}{\norm{\varepsilon_0}_A}
+  \le 2 \Bigl(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\Bigr)^n .
+\]
+\end{theorem}
+
+\begin{proof}
+For $n = 0$ the bound is $1 \le 2$. \added{If $\kappa = 1$, then
+$A = \lmin(A)\, I$ and $\bar{x} \in \mathcal{K}_1$, so $\varepsilon_n = 0$
+for $n \ge 1$ by \cref{L16:thm:B}.} So let $n \ge 1$ and $\kappa > 1$.
+Since $x_n$ is defined, $g_0, \dots, g_{n-1}$ are nonzero, and
+\cref{L16:thm:C} gives
+\[
+  \frac{\norm{\varepsilon_n}_A}{\norm{\varepsilon_0}_A}
+  \le \added{\inf_{P' \in \mathcal{P}_{n+1}} \max_{\lambda \in \lambda(A)} \abs{P'(\lambda)}}
+  \le \max_{\lambda \in \lambda(A)} \abs{P(\lambda)}
+\]
+for any $P(x)$ such that $\deg(P) \le \added{n}$ and $P(0) = 1$.
+
+Recall that
+\[
+  m = \lmin \le \lambda(A) \le \lmax = M ,
+\]
+and that $G_\alpha = I - \alpha A$, with $\alpha = 2/(M + m)$ the optimal
+step size of \cref{ch:L14}, satisfies $-\gamma \le \lambda(G_\alpha) \le \gamma$
+for
+\[
+  \gamma = \frac{M - m}{M + m} = \frac{\kappa - 1}{\kappa + 1} .
+\]
+Let
+\begin{align*}
+  P(x) &= T_n\Bigl(\gamma^{-1} - \frac{2x}{M - m}\Bigr) \Big/ T_n(\gamma^{-1})
+  \qquad (T_n \text{ the Chebyshev polynomial}) \\
+  &= T_n\Bigl(\frac{M + m - 2x}{M - m}\Bigr) \Big/ T_n(\gamma^{-1}) .
+\end{align*}
+Then $P(0) = 1$ and $\deg(P) \mathrel{\added{=}} \added{n}$. For $m \le x \le M$, the argument
+$(M + m - 2x)/(M - m)$ lies in $[-1, 1]$, where $\abs{T_n} \le 1$ by the
+minimax theorem for Chebyshev polynomials in \cref{ch:L14}; hence
+\[
+  \added{\abs{P(x)}} \le 1 / T_n(\gamma^{-1}) \qquad \text{for } m \le x \le M .
+\]
+By the bound
+$T_n(\gamma^{-1}) \ge \frac{1}{2}\bigl(\frac{\sqrt{\kappa} + 1}{\sqrt{\kappa} - 1}\bigr)^n$
+of \cref{ch:L14}, with the same $\gamma = \frac{\kappa - 1}{\kappa + 1}$,
+we obtain
+\[
+  \added{\abs{P(\lambda)}} \le 2 \Bigl(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\Bigr)^n
+  \qquad \text{for all } \lambda \in \lambda(A) . \qedhere
+\]
+\end{proof}

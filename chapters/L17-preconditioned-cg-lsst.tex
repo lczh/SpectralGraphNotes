@@ -1,0 +1,599 @@
+\section{Preconditioned CG and Low-Stretch Spanning Trees}\label{ch:L17}
+\chaptersource{Lecture of February 26, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+Richardson's method and the conjugate gradient method
+(\cref{ch:L14,ch:L15,ch:L16}) need a number of iterations that grows with
+the condition number of the matrix, and the Laplacian of a path already has
+condition number of order $n^2$. Preconditioning replaces the system
+$Ax = b$ by an equivalent system with a better condition number, at the
+price of solving one system with a simpler matrix $B$ in each iteration.
+This lecture expresses the relevant condition number through generalized
+eigenvalues and the Loewner order (\cref{ch:L09}), and then takes $B$ to be
+the Laplacian of a subgraph, in particular of a spanning tree. We show that
+a maximum weight spanning tree gives condition number at most $mn$, and
+that this bound cannot be improved by more than a constant factor. Finally,
+the trace of $L_T^{\dagger} L_G$, a sum of effective resistances, gives the
+average generalized eigenvalue; on the cycle it shows that preconditioned
+CG can converge much faster than the condition number predicts.
+
+Throughout this lecture, $A$ and $B$ are real symmetric $n \times n$
+matrices. Graphs $G = (V, E, w)$ are undirected, with positive edge weights,
+$n \ge 2$ vertices and $m$ edges, and $L_G$ is the Laplacian of $G$. For
+graphs $G$ and $H$ on the same vertex set we write $G \preceq H$ when
+$L_G \preceq L_H$. We index iterates by $k$, so that $n$ always denotes the
+dimension.
+
+\subsection{Preconditioned iterative methods}\label{L17:sec:basic}
+
+Our goal is to solve $Ax = b$, where $A$ is symmetric positive definite
+(SPD) or symmetric positive semidefinite (SPSD). The basic idea for faster
+convergence is to choose an invertible matrix $B$, called a
+\emph{preconditioner}, and to apply an iterative method to the system
+\[
+  B^{-1} A x = B^{-1} b .
+\]
+Since $B^{-1}$ is invertible, a vector $\bar{x}$ satisfies
+$A \bar{x} = b$ if and only if $B^{-1} A \bar{x} = B^{-1} b$, so the two
+systems have the same solutions. As an example, Richardson's iteration
+(\cref{ch:L14}) applied to the new system reads
+\[
+  x_{k+1} = x_k + \bigl(B^{-1} b - B^{-1} A x_k\bigr)
+          = x_k + B^{-1} (b - A x_k) .
+\]
+It uses $B^{-1}$ only through one linear system with matrix $B$ per
+iteration.
+
+\begin{algorithm}[Preconditioned Richardson]\label{L17:alg:prich}
+Input: $A$, $B$, $b$ and the current iterate $x_k$.
+\begin{enumerate}
+  \item Compute the residual $r = b - A x_k$.
+  \item Solve $B y = r$.
+  \item Return $x_{k+1} = x_k + y$.
+\end{enumerate}
+\end{algorithm}
+
+Step~2 can be done by factoring $B = LU$ once in advance, or recursively,
+by another iterative method.
+
+\subsection{Examples of preconditioners}\label{L17:sec:examples}
+
+\begin{enumerate}
+  \item The \emph{extrapolated method}: $B = \added{\alpha^{-1} I}$, where
+  $\alpha = 2 / (\lmin(A) + \lmax(A))$. Then step~3 of
+  \cref{L17:alg:prich} is $x_{k+1} = x_k + \alpha (b - A x_k)$, the
+  extrapolated method with the optimal step size of \cref{ch:L14}.
+  \item \emph{Jacobi}: $B = \diag(A_{11}, \dots, A_{nn})$, the diagonal
+  part of $A$.
+  \item \emph{Gauss--Seidel}: $B$ is the lower triangular part of $A$,
+  including the diagonal.
+  \item The symmetric successive over-relaxation (SSOR) preconditioner,
+  which we do not discuss.
+  \item \emph{Graph-theoretic} preconditioners, the subject of the rest of
+  this lecture.
+\end{enumerate}
+
+\subsection{Convergence rates per iteration}\label{L17:sec:rates}
+
+For SPD matrices $A$ and $B$, the eigenvalues of $B^{-1} A$ are real and
+positive (Section~\ref{L17:sec:estimating}), and we set
+$\kappa(B^{-1} A) \coloneqq \lmax(B^{-1} A) / \lmin(B^{-1} A)$.
+Following \cref{ch:L14}, we say that an iterative method \emph{converges at
+rate} $r \in (0, 1]$ if there is a constant $c$, independent of $k$, such
+that after $k$ iterations the error, measured in a fixed norm, is at most
+$c (1 - r)^k$ times the initial error. Since $(1 - r)^k \le e^{-rk}$, each
+further $\lceil \ln 2 / r \rceil$ iterations halve this bound; we say that
+the method needs $O(1/r)$ \emph{iterations per bit} of accuracy.
+
+\emph{Preconditioned CG} (PCG) is the conjugate gradient method applied to
+the SPD system $\tilde{A} y = \tilde{b}$, where
+$\tilde{A} = B^{-1/2} A B^{-1/2}$ and $\tilde{b} = B^{-1/2} b$, followed by
+$x = B^{-1/2} y$. \added{It can be organized so that each iteration
+multiplies one vector by $A$ and solves one system with matrix $B$, without
+computing $B^{-1/2}$; we omit the details.}
+
+\begin{theorem}\label{L17:thm:rates}
+Let $A$ and $B$ be SPD, let $\kappa = \kappa(B^{-1} A)$, let
+$\bar{x} = A^{-1} b$, and let $x_k$ denote the $k$-th iterate.
+\begin{enumerate}
+  \item Preconditioned Richardson, \added{run with the preconditioner
+  $\gamma^{-1} B$, where
+  $\gamma = 2 / (\lmin(B^{-1} A) + \lmax(B^{-1} A))$}, satisfies
+  \[
+    \norm{\bar{x} - x_k}_A \le \Bigl(\frac{\kappa - 1}{\kappa + 1}\Bigr)^k
+    \norm{\bar{x} - x_0}_A .
+  \]
+  So it converges at rate $2 / (\kappa + 1) \ge 1 / \kappa$ and needs
+  $O(\kappa)$ iterations per bit.
+  \item PCG started at $x_0 = 0$ satisfies
+  \[
+    \norm{\bar{x} - x_k}_A \le 2 \Bigl(\frac{\sqrt{\kappa} - 1}
+      {\sqrt{\kappa} + 1}\Bigr)^k \norm{\bar{x}}_A .
+  \]
+  So it converges at rate $2 / (\sqrt{\kappa} + 1) \ge 1 / \sqrt{\kappa}$
+  and needs $O(\sqrt{\kappa})$ iterations per bit.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\added{Let $\lambda_{-} = \lmin(B^{-1} A)$ and
+$\lambda_{+} = \lmax(B^{-1} A)$, so that
+$\kappa = \lambda_{+}/\lambda_{-}$. The matrix $S = A^{1/2} B^{-1} A^{1/2}$ is symmetric, and
+$B^{-1} A = A^{-1/2} S A^{1/2}$, so $S$ has the same eigenvalues as
+$B^{-1} A$; they lie in $[\lambda_{-}, \lambda_{+}]$. Similarly $\tilde{A}$ is symmetric and
+$B^{-1} A = B^{-1/2} \tilde{A} B^{1/2}$, so $\tilde{A}$ has the same
+eigenvalues and $\kappa(\tilde{A}) = \kappa$.}
+
+\added{1) Write $e_k = \bar{x} - x_k$. Since $b = A \bar{x}$, the iteration
+$x_{k+1} = x_k + \gamma B^{-1} (b - A x_k)$ gives
+$e_{k+1} = (I - \gamma B^{-1} A) e_k$, and hence
+$A^{1/2} e_{k+1} = (I - \gamma S) A^{1/2} e_k$. The eigenvalues of the
+symmetric matrix $I - \gamma S$ lie in
+$[1 - \gamma \lambda_{+}, 1 - \gamma \lambda_{-}]$, and with
+$\gamma = 2/(\lambda_{-} + \lambda_{+})$ both endpoints have absolute
+value $(\lambda_{+} - \lambda_{-})/(\lambda_{+} + \lambda_{-}) =
+(\kappa - 1)/(\kappa + 1)$. Since
+$\norm{e}_A = \norm{A^{1/2} e}_2$, each iteration multiplies the $A$-norm
+of the error by at most $(\kappa - 1)/(\kappa + 1) = 1 - 2/(\kappa + 1)$.
+Finally $2/(\kappa + 1) \ge 1/\kappa$ because $\kappa \ge 1$.}
+
+\added{2) Let $y_k$ be the CG iterates for $\tilde{A} y = \tilde{b}$ with
+$y_0 = 0$, and $\bar{y} = B^{1/2} \bar{x}$ its solution, so that
+$x_k = B^{-1/2} y_k$. For every $y$,
+$\norm{y}_{\tilde{A}}^2 = (B^{-1/2} y)^{\top} A (B^{-1/2} y)$, so
+$\norm{\bar{y} - y_k}_{\tilde{A}} = \norm{\bar{x} - x_k}_A$ and
+$\norm{\bar{y}}_{\tilde{A}} = \norm{\bar{x}}_A$. The bound now follows from
+the convergence theorem for CG (\cref{L16:thm:cgrate}) applied to
+$\tilde{A}$, and $2/(\sqrt{\kappa} + 1) \ge 1/\sqrt{\kappa}$.}
+\end{proof}
+
+Our goal is therefore to find a preconditioner $B$ such that
+\begin{enumerate}
+  \item $\kappa(B^{-1} A)$ is small, which gives a better convergence rate,
+  and
+  \item solving $B y = r$ is not too expensive.
+\end{enumerate}
+
+\subsection{Estimating \texorpdfstring{$\kappa(B^{-1}A)$}{kappa(B\^{}-1 A)}}\label{L17:sec:estimating}
+
+If $B$ is invertible, then $B^{-1} A x = \lambda x$ if and only if
+$A x = \lambda B x$.
+
+\begin{definition}\label{L17:def:geneig}
+Let $A$ and $B$ be $n \times n$ matrices with $B$ invertible. A number
+$\lambda$ and a vector $x \ne 0$ with $A x = \lambda B x$ are a
+\emph{generalized eigenvalue} and a \emph{generalized eigenvector} of the
+pair $(A, B)$. They are the eigenvalues and eigenvectors of $B^{-1} A$.
+\end{definition}
+
+Laplacians are singular, so we also need a version of this definition for
+singular matrices with the same null space.
+
+\begin{definition}\label{L17:def:lambdaf}
+Let $A$ and $B$ be nonzero SPSD matrices with
+$\operatorname{Null}(A) = \operatorname{Null}(B)$. Define
+\[
+  \lambda_f(A, B) \coloneqq \bigl\{ \lambda : A x = \lambda B x
+  \text{ for some } x \notin \operatorname{Null}(A) \bigr\} .
+\]
+\end{definition}
+
+When $A$ and $B$ are invertible, $\lambda_f(A, B)$ is the set of
+generalized eigenvalues of $(A, B)$. For $\lambda \ne 0$ we have
+$A x = \lambda B x$ if and only if $B x = \lambda^{-1} A x$. If $B$ is SPD,
+then
+\[
+  A x = \lambda B x
+  \quad\text{if and only if}\quad
+  B^{-1/2} A B^{-1/2} \added{(B^{1/2} x)} = \lambda \added{(B^{1/2} x)} ,
+\]
+as we see by multiplying on the left by $B^{-1/2}$. The matrix
+$B^{-1/2} A B^{-1/2}$ is symmetric, so every generalized eigenvalue is
+real; if $A$ is also SPD, this matrix is SPD and every generalized
+eigenvalue is positive. \added{The same holds in the setting of
+\cref{L17:def:lambdaf}. Let $N$ be the common null space. If
+$x \notin N$, write $x = x_N + x'$ with $x_N \in N$ and $0 \ne x' \in
+N^{\perp}$. Then $x^{\top} A x = x'^{\top} A x' > 0$ and
+$x^{\top} B x = x'^{\top} B x' > 0$, since a vector $z$ with
+$z^{\top} A z = 0$ satisfies $A z = 0$ for SPSD $A$. Hence
+$A x = \lambda B x$ gives $\lambda = x^{\top} A x / x^{\top} B x > 0$.}
+
+\begin{claim}\label{L17:claim:kappa}
+Let $A$ and $B$ be as in \cref{L17:def:lambdaf}. Then all elements of
+$\lambda_f(A, B)$ are positive, $\lambda_f(B, A) = \{ 1/\lambda : \lambda
+\in \lambda_f(A, B) \}$, and
+\[
+  \kappa(B^{-1} A) \coloneqq \frac{\max \lambda_f(A, B)}{\min \lambda_f(A, B)}
+  = \max \lambda_f(A, B) \, \max \lambda_f(B, A) .
+\]
+When $B$ is invertible, this agrees with $\lmax(B^{-1} A) / \lmin(B^{-1} A)$.
+\end{claim}
+
+\begin{proof}
+Positivity was shown above. Since $0 \notin \lambda_f(A, B)$, and since
+$A x = \lambda B x$ holds if and only if $B x = \lambda^{-1} A x$ for
+$\lambda \ne 0$, we obtain the description of $\lambda_f(B, A)$. Hence
+$\max \lambda_f(B, A) = 1 / \min \lambda_f(A, B)$.
+\end{proof}
+
+\begin{definition}\label{L17:def:sigma}
+For SPSD matrices $A$ and $B$, let
+$\displaystyle \sigma(A / B) \coloneqq \min \{ \tau \in \R : A \preceq \tau B \}$.
+\end{definition}
+
+\begin{lemma}\label{L17:lem:sigma}
+If $A$ and $B$ are as in \cref{L17:def:lambdaf}, then the minimum in
+\cref{L17:def:sigma} exists and $\sigma(A / B) = \max \lambda_f(A, B)$.
+\end{lemma}
+
+\begin{proof}
+\added{Let $N$ be the common null space, and let $U$ be a matrix whose
+columns form an orthonormal basis of $N^{\perp}$. For every $x$, the
+values $x^{\top} A x$ and $x^{\top} B x$ depend only on the component of
+$x$ in $N^{\perp}$, as shown above. Hence $A \preceq \tau B$ if and only if
+$u^{\top} A' u \le \tau\, u^{\top} B' u$ for all $u$, where
+$A' = U^{\top} A U$ and $B' = U^{\top} B U$. Both are SPD. With
+$u = B'^{-1/2} z$, this condition says that $\tau$ is at least every
+Rayleigh quotient of the symmetric matrix $C = B'^{-1/2} A' B'^{-1/2}$, so
+the least such $\tau$ exists and equals $\lmax(C)$. Finally,
+$\lambda_f(A, B)$ is the set of eigenvalues of $C$. Indeed, for $x = U u$
+the vectors $A x$ and $B x$ lie in $N^{\perp}$, the range of $U$, so
+$A x = \lambda B x$ if and only if $A' u = \lambda B' u$, that is,
+$C (B'^{1/2} u) = \lambda (B'^{1/2} u)$; and every $x \notin N$ may be
+replaced by its component $U u \ne 0$ in $N^{\perp}$.}
+\end{proof}
+
+Combining \cref{L17:claim:kappa} with \cref{L17:lem:sigma}, applied to
+$(A, B)$ and to $(B, A)$, we obtain
+\begin{equation}\label{L17:eq:kappasigma}
+  \kappa(B^{-1} A) = \sigma(A / B) \cdot \sigma(B / A) .
+\end{equation}
+
+\subsection{Subgraph preconditioners}\label{L17:sec:subgraph}
+
+Let $H$ be a \added{connected spanning} subgraph of a connected graph $G$:
+it has the same vertex set, a subset of the edges, and the same weights on
+them. Set $A = L_G$ and $B = L_H$. Both null spaces equal
+$\Span\{\one\}$, since both graphs are connected. For graphs we write
+\[
+  \kappa(G, H) \coloneqq \kappa(L_H^{-1} L_G)
+  \quad\text{and}\quad
+  \sigma(G / H) \coloneqq \sigma(L_G / L_H) ,
+\]
+where $\kappa(L_H^{-1} L_G)$ is defined through $\lambda_f(L_G, L_H)$ as in
+\cref{L17:claim:kappa}.
+
+\begin{proposition}\label{L17:prop:subgraph}
+Let $H$ be a \added{connected spanning} subgraph of a connected graph $G$,
+and let
+$A = L_G$ and $B = L_H$. Then $B \preceq A$, every
+$\lambda \in \lambda_f(A, B)$ satisfies $\lambda \ge 1$, and
+\[
+  \kappa(B^{-1} A) \le \sigma(A / B)
+  = \min \{ \tau : A \preceq \tau B \} .
+\]
+\end{proposition}
+
+\begin{proof}
+The difference $L_G - L_H$ is the Laplacian of the graph formed by the
+edges of $G$ not in $H$, so it is positive semidefinite, and
+$B \preceq A$. Thus $\sigma(B / A) \le 1$, so every
+$\lambda \in \lambda_f(A, B)$ satisfies $\lambda \ge 1$ by
+\cref{L17:claim:kappa,L17:lem:sigma}, and
+$\kappa(B^{-1} A) = \sigma(A / B)\, \sigma(B / A) \le \sigma(A / B)$ by
+\eqref{L17:eq:kappasigma}.
+\end{proof}
+
+So every subgraph preconditioner has condition number at most
+$\sigma(A / B)$.
+
+\begin{remark}\label{L17:rem:singular}
+\added{\Cref{L17:thm:rates} applies to $A = L_G$ and $B = L_H$ for
+connected graphs $G$ and $H$ on the same vertex set. Both matrices map
+$\one^{\perp}$ to itself and are positive definite there, and $L_G x = b$
+is solvable exactly when $b \perp \one$. If also $x_0 \perp \one$, and
+$B^{-1}$ and $B^{-1/2}$ are read as $B^{\dagger}$ and $(B^{\dagger})^{1/2}$, then all
+iterates lie in $\one^{\perp}$, and the theorem holds there with
+$\lmin(B^{-1} A)$ and $\lmax(B^{-1} A)$ read as $\min \lambda_f(A, B)$
+and $\max \lambda_f(A, B)$, and with $\kappa(B^{-1} A)$ as in
+\cref{L17:claim:kappa}.}
+\end{remark}
+
+\subsection{Spanning tree preconditioners}\label{L17:sec:spanningtree}
+
+The advantage of a spanning tree $T$ as a preconditioner is that a system
+$L_T y = r$ with $r \perp \one$ can be solved in $O(n)$ time: trees have
+perfect elimination orders (\cref{ch:L13}), so Gaussian elimination that
+removes leaves one at a time creates no fill.
+Vaidya~\cite{vaidya1990solving} proposed to take $T$ to be a maximum
+weight spanning tree of $G$. We bound
+\[
+  \sigma(G / T) = \min_{\tau} \{ L_G \preceq \tau L_T \} ,
+\]
+which is an upper bound on $\kappa(G, T)$ by
+\cref{L17:prop:subgraph}, with the path embedding argument of
+\cref{ch:L09}.
+
+\begin{proposition}\label{L17:prop:vaidya}
+Let $G$ be a connected graph with $n$ vertices, $m$ edges and positive
+weights, and let $T$ be a maximum weight spanning tree of $G$. Then
+$L_G \preceq m n \, L_T$, and hence $\kappa(G, T) \le \sigma(G / T) \le m n$.
+\end{proposition}
+
+\begin{proof}
+Embed $G$ into $T$ by mapping each edge $e = (u, v)$ of $G$ to the unique
+path $P_e$ from $u$ to $v$ in $T$. Each edge of $T$ lies on at most $m$ of
+these paths, so the congestion is at most $m$, and each path has at most
+$n - 1$ edges, so the dilation is at most $n - 1 \le n$. For unit weights,
+the embedding theorem (\cref{L09:thm:embedding}) gives
+$L_G \preceq C \cdot D \, L_T \preceq m n \, L_T$.
+
+\added{For general weights we use the maximality of $T$. If $f$ is an edge
+of $P_e$, then $w(f) \ge w(e)$: removing $f$ from $T$ leaves two
+components, with $u$ and $v$ in different ones, so adding $e$ gives a
+spanning tree, whose weight would exceed that of $T$ if $w(e) > w(f)$. Let
+$L_e = \chi_{uv} \chi_{uv}^{\top}$ be the Laplacian of the edge $e$ with
+unit weight. The Cauchy--Schwarz step in the proof of
+\cref{L09:thm:embedding} shows that
+$L_e \preceq \abs{P_e} \sum_{f \in P_e} L_f$. Hence
+\[
+  w(e) L_e \preceq (n - 1) \sum_{f \in P_e} w(e) L_f
+  \preceq (n - 1) \sum_{f \in P_e} w(f) L_f .
+\]
+Summing over $e \in E$, and using that each edge $f$ of $T$ lies on at most
+$m$ paths $P_e$ and that $L_f \succeq 0$, we get
+$L_G = \sum_{e} w(e) L_e \preceq (n - 1)\, m \sum_{f \in T} w(f) L_f
+= (n - 1)\, m \, L_T$.}
+The bound on $\kappa(G, T)$ follows from \cref{L17:prop:subgraph}.
+\end{proof}
+
+The bound $m n$ is the best possible up to a constant factor, even for
+maximum weight spanning trees.
+
+\begin{example}\label{L17:ex:ladder}
+Let $n \ge 4$ be even and $k = n/2$. Let $G$ be the \emph{ladder} with
+vertices $b_1, \dots, b_k$ and $t_1, \dots, t_k$, the edges
+$b_i b_{i+1}$ and $t_i t_{i+1}$ for $1 \le i < k$, and the rungs $b_i t_i$
+for $1 \le i \le k$, all of weight~$1$; so $m = 3k - 2 < 3n/2$. Let $T$
+consist of the two paths and the rung $b_1 t_1$
+(\cref{L17:fig:ladder}). All weights are equal, so $T$ is a maximum weight
+spanning tree. Take the test vector $x(b_i) = i$ and $x(t_i) = -i$. Each
+of the $2(k - 1)$ path edges contributes $1$ to $x^{\top} L_T x$, and the
+rung $b_1 t_1$ contributes $2^2 = 4$, so $x^{\top} L_T x = n + 2$. Each
+other rung $b_i t_i$ contributes $(2i)^2$ to $x^{\top} L_G x$, so
+\[
+  x^{\top} L_G x = n + 2 + \sum_{i=2}^{k} 4 i^2
+  = \frac{n (n+1) (n+2)}{6} + n - 2 .
+\]
+Hence $x^{\top} L_T x \approx n$ and $x^{\top} L_G x \approx n^3/6$, and
+\[
+  \sigma(G / T) \ge \frac{x^{\top} L_G x}{x^{\top} L_T x}
+  > \frac{n (n+1)}{6} .
+\]
+Together with \cref{L17:prop:vaidya}, this gives
+$\sigma(G / T) = \Theta(n^2) = \Theta(m n)$. \added{Moreover
+$\kappa(G, T) = \sigma(G / T)$ here: the vector $y$ with $y(b_1) = 1$,
+$y(t_1) = -1$ and $y = 0$ elsewhere has $y^{\top} L_G y = y^{\top} L_T y
+= 6$, so $\sigma(T / G) \ge 1$, while $\sigma(T / G) \le 1$ because
+$T \preceq G$.}
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.15cm, y=1.3cm,
+    v/.style={circle, fill, inner sep=1.4pt}]
+  \foreach \i in {1,2,3} {
+    \node[v, label=below:{$\i$}] (b\i) at (\i,0) {};
+    \node[v, label=above:{$-\i$}] (t\i) at (\i,1) {};
+  }
+  \node[v, label=below:{$k$}] (bk) at (5.4,0) {};
+  \node[v, label=above:{$-k$}] (tk) at (5.4,1) {};
+  \draw[very thick] (b1) -- (b2) -- (b3) -- (3.7,0);
+  \draw[very thick] (t1) -- (t2) -- (t3) -- (3.7,1);
+  \draw[very thick] (4.7,0) -- (bk);
+  \draw[very thick] (4.7,1) -- (tk);
+  \node at (4.2,0) {$\cdots$};
+  \node at (4.2,1) {$\cdots$};
+  \draw[very thick] (b1) -- (t1);
+  \foreach \i in {2,3,k} \draw[dashed] (b\i) -- (t\i);
+  \node[left] at (0.6,0) {$b_i$:};
+  \node[left] at (0.6,1) {$t_i$:};
+\end{tikzpicture}
+\caption{The ladder $G$ and its spanning tree $T$ of
+\cref{L17:ex:ladder}. Solid edges form $T$; dashed rungs are the edges of
+$G$ not in $T$. Each vertex is labeled with its value under the test
+vector $x$.}
+\label{L17:fig:ladder}
+\end{figure}
+
+\begin{theorem}\label{L17:thm:maxst}
+Let $G$ be a connected graph with $n$ vertices, $m$ edges and positive
+weights. PCG with a maximum weight spanning tree preconditioner solves
+$L_G x = b$, for $b \perp \one$, in $O(m^{3/2} n^{1/2})$ time per bit:
+\begin{enumerate}
+  \item $\added{O(m \log n)}$ time to find the tree;
+  \item $O(m)$ time per iteration;
+  \item $O\bigl((m n)^{1/2}\bigr)$ iterations per bit.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+1) \added{Kruskal's algorithm finds a maximum weight spanning tree in
+$O(m \log n)$ time. The randomized algorithm of Karger, Klein and
+Tarjan~\cite{karger1995randomized}, applied to the negated weights, finds
+one in expected $O(m)$ time.} 2) Each iteration multiplies one vector by $L_G$, in
+$O(m)$ time, solves one system with $L_T$, in $O(n)$ time, and performs
+$O(n)$ further vector operations; and $n \le m + 1$. 3) By
+\cref{L17:prop:vaidya}, $\kappa(G, T) \le m n$, so
+\cref{L17:thm:rates} with \cref{L17:rem:singular} gives
+$O(\sqrt{m n})$ iterations per bit. The product of 2) and 3) is
+$O(m^{3/2} n^{1/2})$, and the one-time cost $O(m \log n)$ is within this
+bound since $m \ge n - 1$.
+\end{proof}
+
+\subsection{Finding a better spanning tree}\label{L17:sec:better}
+
+A spanning tree could improve on \cref{L17:prop:vaidya} in two ways: it
+could have a better condition number, or a better distribution of its
+generalized eigenvalues. The second way matters because of the following
+property of CG, proved in \cref{ch:L16}.
+
+\begin{fact}\label{L17:fact:cgpoly}
+Let $A$ be SPD, $\bar{x} = A^{-1} b$, and let $x_k$ be the $k$-th CG
+iterate for $A x = b$ started at $x_0 = 0$. For every real polynomial $P$
+with $\deg P \le k$ and $P(0) = 1$,
+\[
+  \norm{\bar{x} - x_k}_A \le \max_{\lambda \in \lambda(A)} \abs{P(\lambda)}
+  \, \norm{\bar{x}}_A .
+\]
+\end{fact}
+
+So CG converges fast when some polynomial of low degree with $P(0) = 1$ is
+small at all eigenvalues, which can happen even when the eigenvalues are
+spread over a wide range.
+
+\begin{example}\label{L17:ex:cycle}
+Let $n \ge 3$, let $G = C_n$ be the cycle with unit weights, and let
+$T = P_n$ be the spanning tree obtained by deleting the edge $e = (1, n)$.
+
+\begin{claim}\label{L17:claim:cycle}
+$\kappa(C_n, P_n) = \Theta(n)$; more precisely,
+$n \le \kappa(C_n, P_n) \le 2 (n - 1)$.
+\end{claim}
+
+\begin{proof}
+For the upper bound, $P_n \preceq C_n$ gives $\sigma(P_n / C_n) \le 1$, and
+the vector $x = \chi_1 + \chi_n$ has $x^{\top} L_{P_n} x = x^{\top}
+L_{C_n} x = 2$, so $\sigma(P_n / C_n) = 1$. Embedding each edge of $P_n$
+into itself and $e$ into the whole path gives congestion $2$ and dilation
+$n - 1$, so $\sigma(C_n / P_n) \le C \cdot D = 2 (n - 1)$ by
+\cref{L09:thm:embedding}. For the lower bound, take $x_i = i$. Then
+\[
+  \frac{x^{\top} L_{C_n} x}{x^{\top} L_{P_n} x}
+  = \frac{(n-1)^2 + (n-1)}{n-1} = n ,
+\]
+so $\sigma(C_n / P_n) \ge n$, and
+$\kappa(C_n, P_n) = \sigma(C_n / P_n) \, \sigma(P_n / C_n) \ge n$ by
+\eqref{L17:eq:kappasigma}.
+\end{proof}
+\end{example}
+
+So the largest generalized eigenvalue of $(C_n, P_n)$ is
+$\sigma(C_n / P_n) \ge n$ (\cref{L17:hw:eigs} shows that it equals $n$), and
+the smallest is $1 / \sigma(P_n / C_n) = 1$. To see how the $n - 1$
+generalized eigenvalues are distributed between $1$ and $n$, we compute
+their average, that is, their sum $\Tr(P_n^{\dagger} C_n)$ divided by $n - 1$.
+
+\subsection{The trace and effective resistances}\label{L17:sec:trace}
+
+We use three properties of the trace.
+
+\begin{fact}\label{L17:fact:trace}
+\leavevmode
+\begin{enumerate}
+  \item $\Tr(\alpha A + B) = \alpha \Tr(A) + \Tr(B)$ for square $A$, $B$
+  of the same size and $\alpha \in \R$.
+  \item $\Tr(A) = \sum_{i=1}^{n} A_{ii} = \sum_{i=1}^{n} \lambda_i$, where
+  $\lambda_1, \dots, \lambda_n$ are the eigenvalues of the
+  $n \times n$ matrix $A$, with multiplicity.
+  \item $\Tr(ABC) = \Tr(CAB)$ whenever the products are defined, also for
+  rectangular matrices.
+\end{enumerate}
+\end{fact}
+
+Let $G$ and $H$ be graphs \added{on the same vertex set $V$, with $H$
+connected},
+and let $A = L_G$ and $B = L_H$; in our application $H \subsetneq G$ is a
+spanning tree. For $u, v \in V$, let $\chi_{uv} = \chi_u - \chi_v$, the
+vector with $1$ at $u$, $-1$ at $v$ and $0$ elsewhere.
+
+\begin{definition}\label{L17:def:erb}
+For $u, v \in V$, $\ER_B(u, v)$ is the effective resistance between $u$
+and $v$ in the graph $H$ with Laplacian $B$ (\cref{ch:L02,ch:L03}), where
+an edge of weight $w$ has resistance $1/w$. For an edge $e = (u, v)$ we
+write $\ER_B(e) = \ER_B(u, v)$.
+\end{definition}
+
+By \cref{L03:prop:er}, $\ER_B(u, v) = V_v - V_u$ for every vector $V$ with
+$B V = \chi_v - \chi_u$. Since $\chi_v - \chi_u \perp \one$ and $B B^{\dagger}$
+is the orthogonal projection onto $\one^{\perp}$, the vector
+$V = B^{\dagger} (\chi_v - \chi_u)$ is such a vector, and therefore
+\[
+  \ER_B(u, v) = \chi_{uv}^{\top} B^{\dagger} \chi_{uv} .
+\]
+
+\begin{claim}\label{L17:claim:trace}
+With $G$, $H$, $A$ and $B$ as above,
+\[
+  \Tr(B^{\dagger} A) = \sum_{e \in E(G)} w_G(e) \, \ER_B(e) .
+\]
+\end{claim}
+
+\begin{proof}
+For an edge $(u, v)$, let $L_{uv} = \chi_{uv} \chi_{uv}^{\top}$, the
+Laplacian of the single edge $(u, v)$ with weight $1$:
+\[
+  \chi_{uv} =
+  \begin{pmatrix} 0 \\ \vdots \\ 0 \\ 1 \\ 0 \\ -1 \\ 0 \end{pmatrix}
+  \begin{matrix} \\ \\ \\ \leftarrow u \\ \\ \leftarrow v \\ \\ \end{matrix}
+\]
+Then $A = \sum_{(u,v) \in E(G)} w_G(u, v) L_{uv}$ (\cref{L09:prop:edgesum}),
+and
+\begin{align*}
+  \Tr(B^{\dagger} A)
+  &= \Tr\Bigl( \sum_{(u,v) \in E(G)} w_G(u,v)\, B^{\dagger} \chi_{uv}
+     \chi_{uv}^{\top} \Bigr)
+     && \text{by the definition of } L_{uv} \\
+  &= \sum_{(u,v) \in E(G)} w_G(u,v) \Tr\bigl( B^{\dagger} \chi_{uv}
+     \chi_{uv}^{\top} \bigr)
+     && \text{by \cref{L17:fact:trace}, part 1} \\
+  &= \sum_{(u,v) \in E(G)} w_G(u,v) \Tr\bigl( \chi_{uv}^{\top} B^{\dagger}
+     \chi_{uv} \bigr)
+     && \text{by \cref{L17:fact:trace}, part 3} \\
+  &= \sum_{(u,v) \in E(G)} w_G(u,v) \, \chi_{uv}^{\top} B^{\dagger} \chi_{uv}
+     && \text{the trace of a } 1 \times 1 \text{ matrix} \\
+  &= \sum_{(u,v) \in E(G)} w_G(u,v) \, \ER_B(u, v)
+     && \text{by the formula above.} \qedhere
+\end{align*}
+\end{proof}
+
+\subsection{Back to \texorpdfstring{$C_n$}{C\_n} with tree \texorpdfstring{$P_n$}{P\_n}}\label{L17:sec:back}
+
+The eigenvalues of $P_n^{\dagger} C_n$ (writing $C_n$ and $P_n$ for their
+Laplacians) are $0$, with eigenvector $\one$, and the $n - 1$ elements of
+$\lambda_f(C_n, P_n)$ with multiplicity. Indeed, $P_n^{\dagger} C_n \one = 0$,
+the range of $P_n^{\dagger}$ is $\one^{\perp}$, and for $x \perp \one$ we have
+$P_n^{\dagger} C_n x = \lambda x$ if and only if $C_n x = \lambda P_n x$
+(multiply by $P_n$, respectively by $P_n^{\dagger}$). By
+\cref{L17:fact:trace} and \cref{L17:claim:trace},
+\[
+  \sum_{\lambda_i \in \lambda_f(C_n, P_n)} \lambda_i
+  = \Tr(P_n^{\dagger} C_n) = \sum_{e \in C_n} \ER_T(e) ,
+\]
+where $\ER_T$ is the effective resistance in $T = P_n$. In a tree, the
+effective resistance between two vertices is the sum of the resistances
+along the path joining them (resistors in series, \cref{L02:hw:series}).
+So $\ER_T(e) = 1$ for each of the $n - 1$ edges $e$ of $P_n$, and
+$\ER_T(e) = n - 1$ for the edge $e = (1, n) \notin P_n$. Thus
+\[
+  \sum_{\lambda_i \in \lambda_f(C_n, P_n)} \lambda_i = 2 (n - 1) ,
+\]
+and the average generalized eigenvalue is $2$, although the largest one is
+at least $n$.
+
+\begin{homework}\label{L17:hw:eigs}
+Show that the eigenvalues of $P_n^{\dagger} C_n$ are \added{$0$ once, $1$ with
+multiplicity $n - 2$, and $n$ once}.
+\end{homework}
+
+Consider the polynomial
+\[
+  P(z) = (1 - z)\Bigl(1 - \frac{z}{\added{n}}\Bigr) .
+\]
+By \cref{L17:hw:eigs}, $P$ vanishes at every element of
+$\lambda_f(C_n, P_n)$, so $P(P_n^{\dagger} C_n)\, x = 0$ \added{for every
+$x \perp \one$}. Since $\deg P = 2$ and $P(0) = 1$,
+\cref{L17:fact:cgpoly}, applied to the preconditioned system on
+$\one^{\perp}$ (\cref{L17:rem:singular}), shows that PCG on $(C_n, P_n)$
+reaches the exact solution after at most \added{$2$} iterations, for every
+$n$, although $\kappa(C_n, P_n) \ge n$.

@@ -1,0 +1,542 @@
+\section{Fiedler's Theorem (Nodal Domains) and Generalized Laplacians}\label{ch:L19}
+\chaptersource{Lecture of March 18, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+Eigenvectors of Laplacians appear throughout engineering, the sciences,
+economics, mathematics and computer science, so we want to understand
+their structure. So far we know only that the first eigenvector has one
+sign and that all the others take both signs. This lecture studies the
+sign patterns of the others through their nodal domains, the connected
+pieces of the graph on which an eigenvector keeps one sign. The main result
+is Fiedler's theorem: for $k \ge 2$, the $k$-th eigenvector has at most
+$k - 1$ weak nodal domains, while the star shows that no such bound holds
+for nodal domains.
+We prove Fiedler's theorem for generalized Laplacians, using the
+Perron--Frobenius theorem (\cref{ch:L05,ch:L06}) and Cauchy's interlacing
+theorem, which we derive from the Courant--Fischer theorem (\cref{ch:L09}).
+Finally we show that an eigenvector of $\lambda_2$ with minimal support
+has a connected positive part and a connected negative part.
+
+\subsection{Fiedler's theorem on nodal domains}\label{L19:sec:fiedler}
+
+Throughout this section, $G = (V, E, w)$ is a connected undirected graph
+with $n \ge 2$ vertices, positive edge weights and positive vertex masses
+$m(v)$, $L_G$ is its Laplacian, and $M = \diag(m(v))_{v \in V}$ is the mass
+matrix. We consider the generalized eigenvalue problem
+\[
+  L_G x = \lambda M x ,
+\]
+or equivalently, with $y = M^{1/2} x$,
+\[
+  M^{-1/2} L_G M^{-1/2} y = \lambda y .
+\]
+The matrix $M^{-1/2} L_G M^{-1/2}$ is symmetric and positive semidefinite,
+and its kernel is spanned by $M^{1/2} \one$ because $G$ is connected. Hence
+the eigenvalues are
+\[
+  0 = \lambda_1 < \lambda_2 \le \lambda_3 \le \dots \le \lambda_n ,
+\]
+and there are eigenvectors $v_1, v_2, \dots, v_n$ of $L_G x = \lambda M x$
+with $v_1 = \one$ and $v_i^{\top} M v_j = 0$ for $i \ne j$. We view each
+$v_i$ as a function $v_i \colon V \to \R$.
+
+So far we know only that every eigenvector of $\lambda_1 = 0$ is a nonzero
+multiple of $\one$, so it is strictly positive or strictly negative.
+For $k \ge 2$, the condition $v_k^{\top} M v_1 = \sum_{v} m(v) v_k(v) = 0$
+with positive masses shows that $v_k$ takes both positive and negative
+values. The goal of this lecture is to understand more of the structure of
+the eigenvectors $v_1, \dots, v_n$.
+
+\begin{definition}\label{L19:def:fpm}
+For $f \colon V \to \R$, let
+\[
+  f^{+} = \{ v \in V \mid f(v) > 0 \} , \qquad
+  f^{-} = \{ v \in V \mid f(v) < 0 \} .
+\]
+\end{definition}
+
+\subsection{Nodal domains}\label{L19:sec:nodal}
+
+\begin{definition}\label{L19:def:induced}
+The \emph{induced graph} on $W \subseteq V$ is
+\[
+  G(W) = (W, E_W) , \qquad
+  E_W = \{ (u, v) \in E \mid u, v \in W \} .
+\]
+\end{definition}
+
+\begin{definition}\label{L19:def:nd}
+A \emph{nodal domain} of $f \colon V \to \R$ is a connected component of
+$G(f^{+})$ or of $G(f^{-})$.
+\end{definition}
+
+\begin{definition}\label{L19:def:fpluseq}
+For $f \colon V \to \R$, let
+$W_f^{+} = f^{+=} \coloneqq \{ v \in V \mid f(v) \ge 0 \}$.
+\end{definition}
+
+\begin{definition}\label{L19:def:wnd}
+The \emph{weak nodal domains} of $f$ are the connected components of
+$G(f^{+=})$.
+\end{definition}
+
+We could also use $f^{-=} = \{ v \mid f(v) \le 0 \}$. Since $-f$ is an
+eigenvector whenever $f$ is, every result below about $f^{+=}$ for
+eigenvectors also holds for $f^{-=}$.
+
+\begin{example}\label{L19:ex:path}
+Let $G = P_n$, the path $1, 2, \dots, n$ with unit weights and unit masses.
+Then $v_1 = \one$, which has one nodal domain. \added{By
+\cref{ch:L07}, for $1 \le k \le n$ the vector
+$v_k(j) = \cos\bigl(\pi (k-1)(j - \tfrac12)/n\bigr)$, $1 \le j \le n$, is
+an eigenvector with eigenvalue $2 (1 - \cos(\pi (k-1)/n))$. These
+eigenvalues are distinct, so each $v_k$ is determined up to a scalar. The
+entries of $v_2$ decrease strictly in $j$, from positive at $j = 1$ to
+negative at $j = n$, so $v_2$ has two nodal domains. For $n \ge 3$, the
+vector $v_3$ is positive at $j = 1$ and at $j = n$, and negative exactly
+for $n/4 + 1/2 < j < 3n/4 + 1/2$, an interval of length $n/2 > 1$ that
+contains an integer; so $v_3$ has three nodal domains.}
+\begin{center}
+\begin{tikzpicture}[x=1cm, y=1cm, thick]
+  \node at (-0.8, 0) {$v_2 =$};
+  \draw (0,0) -- (4,0);
+  \draw[domain=0:4, samples=60, smooth] plot (\x, {0.9*cos(45*\x)});
+  \node[right] at (4.2,0) {two nodal domains};
+  \begin{scope}[yshift=-2.4cm]
+    \node at (-0.8, 0) {$v_3 =$};
+    \draw (0,0) -- (4,0);
+    \draw[domain=0:4, samples=80, smooth] plot (\x, {0.9*cos(90*\x)});
+    \node[right] at (4.2,0) {three nodal domains};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\end{example}
+
+\begin{theorem}[Fiedler~{\cite{fiedler1975property}}]\label{L19:thm:fiedler}
+Let $G$ be a connected graph with positive edge weights and positive vertex
+masses, and let $0 = \lambda_1 < \lambda_2 \le \dots \le \lambda_n$ be the
+eigenvalues of $L_G x = \lambda M x$. For every $k \ge 2$, every
+eigenvector $v_k$ of $\lambda_k$ has at most $k - 1$ weak nodal domains.
+\end{theorem}
+
+We prove \cref{L19:thm:fiedler} in Section~\ref{L19:sec:fiedlergl}. The
+corresponding statement for nodal domains is false, as the star shows.
+
+\begin{example}\label{L19:ex:star}
+Let $G = S_n$ be the star with center $c$ and $n - 1 \ge 2$ leaves, with
+unit weights and unit masses. Its eigenvalues are
+$\lambda(S_n) = (0, 1, \dots, 1, \lambda_n)$, where $\lambda_n$ belongs to
+the vector with value $\beta$ at the center and $\alpha$ at every leaf,
+with $(n - 1) \alpha = -\beta$:
+\[
+  \begin{tikzpicture}[baseline=(c.base), thick, x=1cm, y=1cm]
+    \node[circle, fill, inner sep=1.4pt] (c) at (0,0) {};
+    \foreach \a in {0,60,120,180,240,300} {
+      \draw (c) -- (\a:0.75);
+      \node at (\a:1.0) {$\alpha$};
+    }
+    \node at (100:0.38) {\small $\beta$};
+  \end{tikzpicture}
+\]
+\added{Indeed, at a leaf $(L x)_{\mathrm{leaf}} = \alpha - \beta = n \alpha$,
+and at the center $(L x)_c = (n - 1)(\beta - \alpha) = n \beta$, so
+$\lambda_n = n$. A vector $x$ is an eigenvector for the eigenvalue $1$ if
+and only if $x(c) = 0$ and the leaf values add up to $0$: the leaf rows of
+$L x = x$ read $x(\ell) - x(c) = x(\ell)$, and then the center row reads
+$-\sum_{\ell} x(\ell) = x(c) = 0$.} Every such eigenvector, for
+$\lambda_2, \dots, \lambda_{n-1}$, has exactly one weak nodal domain,
+because $c \in x^{+=}$ is adjacent to every leaf. But $c$ lies in neither
+$x^{+}$ nor $x^{-}$, so each leaf with a nonzero value is a nodal domain by
+itself, and the number of nodal domains of $x$ is its number of nonzero
+leaves, \added{which can be any number from $2$ to $n - 1$; up to
+$n - 2$ of these nodal domains can have the same sign}. For example,
+for odd $n$ the vector with value $0$ at the center and values $\pm 1$ at
+the leaves, $(n-1)/2$ of each sign, has $(n-1)/2$ positive and $(n-1)/2$
+negative nodal domains:
+\[
+  \begin{tikzpicture}[thick, x=1cm, y=1cm]
+    \coordinate (c) at (0,0);
+    \foreach \a/\l in {0/-1, 60/1, 120/-1, 180/1, 240/-1, 300/1} {
+      \draw (c) -- (\a:0.8);
+      \node at (\a:1.1) {$\l$};
+    }
+    \node at (90:0.45) {\small $0$};
+  \end{tikzpicture}
+\]
+Since $\lambda_2 = 1$, such an eigenvector of $\lambda_2$ has more than
+$k - 1 = 1$ nodal domains.
+\end{example}
+
+We return to nodal domains in Section~\ref{L19:sec:backnodal}; first we study
+weak nodal domains.
+
+\subsection{Generalized Laplacians}\label{L19:sec:gl}
+
+We prove Fiedler's theorem for a larger class of matrices, which need not
+annihilate the vector $\one$.
+
+\begin{definition}\label{L19:def:gl}
+A real \added{symmetric} $n \times n$ matrix $Q$ is a \emph{generalized
+Laplacian} (GL) if
+\begin{enumerate}
+  \item $Q_{ij} \le 0$ for all $i \ne j$, and
+  \item the graph $G(Q)$ on $\{1, \dots, n\}$ that has an edge $(i, j)$,
+  $i \ne j$, whenever $Q_{ij} \ne 0$ is connected.
+\end{enumerate}
+The diagonal entries are not constrained.
+\end{definition}
+
+The Laplacian of a connected graph $G$ with positive weights is a GL. So
+is $M^{-1/2} L_G M^{-1/2}$ for every diagonal matrix $M$ with positive
+diagonal entries $m(v)$, because its off-diagonal entries
+$-w_{uv} / \sqrt{m(u) m(v)}$ are nonpositive, and they are nonzero exactly
+on the edges of $G$.
+
+\begin{corollary}[Perron--Frobenius]\label{L19:cor:pf}
+Let $Q$ be a GL and let $\lambda_1$ be its smallest eigenvalue. Then
+\begin{enumerate}
+  \item $\lambda_1$ has multiplicity one, and
+  \item every eigenvector of $\lambda_1$ is strictly positive or strictly
+  negative.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+For $n = 1$ there is nothing to prove, so let $n \ge 2$. Let
+$\sigma = \max_i Q_{ii}$, the least $\sigma$ such that the matrix
+$A = \sigma I - Q$ has nonnegative entries. The matrix $A$ is symmetric,
+and its graph is $G(Q)$, which is connected. By the Perron--Frobenius
+theorem (\cref{L05:thm:pf}), $\alpha_1 = \rho(A)$ is a simple eigenvalue of
+$A$ with an eigenvector $v_1 > 0$. Since $A$ is symmetric, its eigenvalues
+are real, so $\alpha_1$ is the largest of them.
+
+\begin{claim}\label{L19:claim:pfvec}
+$v_1$ is an eigenvector of $Q$, with eigenvalue $\sigma - \alpha_1$.
+\end{claim}
+
+\emph{Proof of the claim.}
+\begin{align*}
+  (\sigma I - Q) v_1 &= \alpha_1 v_1 ,\\
+  \sigma v_1 - Q v_1 &= \alpha_1 v_1 ,\\
+  Q v_1 &= (\sigma - \alpha_1) v_1 .
+\end{align*}
+
+The eigenvalues of $Q$ are the numbers $\sigma - \alpha$ for the
+eigenvalues $\alpha$ of $A$, with the same eigenvectors and multiplicities.
+Since $\alpha_1$ is the largest eigenvalue of $A$ and is simple,
+$\lambda_1 = \sigma - \alpha_1$ is the smallest eigenvalue of $Q$ and is
+simple. Every eigenvector of $\lambda_1$ is therefore a nonzero multiple of
+$v_1$, hence strictly positive or strictly negative.
+\end{proof}
+
+\subsection{Cauchy's interlacing theorem}\label{L19:sec:interlacing}
+
+\begin{theorem}[Cauchy's interlacing theorem]\label{L19:thm:interlace}
+Let $A$ be a real symmetric $n \times n$ matrix with $n \ge 2$, and let $B$
+be the matrix obtained from $A$ by deleting row $j$ and column $j$ for some
+$j$. Let $\alpha_1 \le \alpha_2 \le \dots \le \alpha_n$ and
+$\beta_1 \le \beta_2 \le \dots \le \beta_{n-1}$ be the eigenvalues of $A$
+and of $B$. Then
+\[
+  \alpha_1 \le \beta_1 \le \alpha_2 \le \beta_2 \le \dots \le
+  \beta_{n-1} \le \alpha_n .
+\]
+\end{theorem}
+
+\begin{proof}
+Permuting the rows and the columns of $A$ by the same permutation $\pi$
+replaces $A$ by $P_{\pi}^{\top} A P_{\pi}$ for a permutation matrix
+$P_{\pi}$, which has the same eigenvalues. Hence we may assume that we
+delete the last row and column. For $\bar{x} \in \R^{n-1}$, the vector
+$x = (\bar{x}, 0) \in \R^n$ satisfies $x^{\top} A x = \bar{x}^{\top} B
+\bar{x}$ and $x^{\top} x = \bar{x}^{\top} \bar{x}$. By Courant--Fischer
+(\cref{L09:thm:cf}),
+\[
+  \alpha_1 = \min_{x \ne 0} \frac{x^{\top} A x}{x^{\top} x}
+  \le \min_{\substack{x \ne 0\\ x_n = 0}} \frac{x^{\top} A x}{x^{\top} x}
+  = \min_{\bar{x} \ne 0} \frac{\bar{x}^{\top} B \bar{x}}{\bar{x}^{\top} \bar{x}}
+  = \beta_1 .
+\]
+\added{The same argument gives $\alpha_i \le \beta_i$ for every
+$1 \le i \le n - 1$. In increasing order, Courant--Fischer reads
+$\alpha_i = \min_{\dim S = i} \max_{0 \ne x \in S} x^{\top} A x / x^{\top}
+x$. For each subspace $S' \subseteq \R^{n-1}$ of dimension $i$, the
+subspace $S = \{ (\bar{x}, 0) : \bar{x} \in S' \}$ of $\R^n$ has dimension
+$i$, and the Rayleigh quotients of $A$ on $S$ are those of $B$ on $S'$.
+Hence $\alpha_i \le \beta_i$. Applying this to $-A$ and $-B$, whose
+eigenvalues in increasing order are $-\alpha_n \le \dots \le -\alpha_1$ and
+$-\beta_{n-1} \le \dots \le -\beta_1$, gives
+$-\alpha_{n+1-i} \le -\beta_{n-i}$ for $1 \le i \le n - 1$, that is,
+$\beta_j \le \alpha_{j+1}$ for $1 \le j \le n - 1$.}
+\end{proof}
+
+\begin{corollary}\label{L19:cor:principal}
+Let $B$ be a principal submatrix of the real symmetric matrix $A$, obtained
+by deleting $r$ rows and the same $r$ columns, and let
+$\beta_1 \le \dots \le \beta_{n-r}$ be its eigenvalues. Then
+$\alpha_i \le \beta_i$ for $1 \le i \le n - r$.
+\end{corollary}
+
+\begin{proof}
+Delete the rows and columns one at a time. By \cref{L19:thm:interlace},
+no deletion decreases the $i$-th smallest eigenvalue, for any $i$ that
+remains in range.
+\end{proof}
+
+\subsection{Fiedler's theorem for generalized Laplacians}\label{L19:sec:fiedlergl}
+
+\begin{theorem}\label{L19:thm:fiedlergl}
+Let $L$ be an $n \times n$ generalized Laplacian with eigenvalues
+$\lambda_1 < \lambda_2 \le \dots \le \lambda_n$, and let $G = G(L)$. For
+every $k \ge 2$, every eigenvector $z_k$ of $\lambda_k$ has at most $k - 1$
+weak nodal domains in $G$.
+\end{theorem}
+
+\begin{proof}
+Let $L z_k = \lambda_k z_k$ with $z_k \ne 0$, and let
+\[
+  W_k = W_{z_k}^{+} = \{ v \in V \mid z_k(v) \ge 0 \} .
+\]
+By \cref{L19:cor:pf}, $\lambda_1$ is simple with an eigenvector $z_1 > 0$.
+Since $L$ is symmetric and $\lambda_k \ne \lambda_1$, we have
+$z_k \perp z_1$, so $z_k$ has both positive and negative entries; in
+particular $W_k \ne \emptyset$ and $W_k \ne V$.
+
+Suppose that $G(W_k)$ has $t$ connected components $W_1, \dots, W_t$. We
+order the vertices by component, followed by the vertices of
+$V \setminus W_k$, and write
+\[
+  L =
+  \begin{pmatrix}
+    B_1 & 0 & \cdots & 0 & C_1 \\
+    0 & B_2 & \cdots & 0 & C_2 \\
+    \vdots & & \ddots & & \vdots \\
+    0 & 0 & \cdots & B_t & C_t \\
+    C_1^{\top} & C_2^{\top} & \cdots & C_t^{\top} & D
+  \end{pmatrix} ,
+  \qquad
+  z_k = \begin{pmatrix} x_1 \\ x_2 \\ \vdots \\ x_t \\ y \end{pmatrix} ,
+  \qquad
+  L z_k = \lambda_k z_k ,
+\]
+where $x_i$ and $B_i$ belong to the $i$-th weak nodal domain $W_i$. The
+blocks between $W_i$ and $W_j$ for $i \ne j$ are zero, because no edge of
+$G$ joins two different components of $G(W_k)$. We use four simple facts.
+\begin{enumerate}
+  \item Each $B_i$ is a generalized Laplacian: it is symmetric, its
+  off-diagonal entries are nonpositive, and its graph is $G(W_i)$, which is
+  connected.
+  \item Each $C_i$ satisfies $C_i \le 0$ entrywise and $C_i \ne 0$. Indeed,
+  $G$ is connected and $W_i \ne V$, so some edge joins $W_i$ to a vertex
+  outside $W_i$; this vertex is not in another $W_j$, so it lies in
+  $V \setminus W_k$.
+  \item $x_i \ge 0$ and $y < 0$ entrywise.
+  \item The rows of $D$ are indexed by
+  $\{ v \in V \mid z_k(v) < 0 \} = V \setminus W_k$, the entries of $y$.
+\end{enumerate}
+
+\begin{claim}\label{L19:claim:lmin}
+$\lmin(B_i) < \lambda_k$ for every $i$.
+\end{claim}
+
+\begin{proof}
+The rows of $L z_k = \lambda_k z_k$ that belong to $W_i$ read
+\[
+  B_i x_i + C_i y = \lambda_k x_i .
+\]
+Since $C_i \le 0$, $C_i \ne 0$ and $y < 0$, the vector $C_i y$ satisfies
+$C_i y \ge 0$ and $C_i y \ne 0$: a row of $C_i$ with a negative entry gives
+a positive entry of $C_i y$. \added{In particular $x_i \ne 0$, since
+$x_i = 0$ would give $C_i y = \lambda_k x_i - B_i x_i = 0$.} Hence
+\[
+  B_i x_i = \lambda_k x_i - C_i y \le \lambda_k x_i
+\]
+entrywise. Since $x_i \ge 0$, multiplying entrywise by $x_i$ and adding
+gives $x_i^{\top} B_i x_i \le \lambda_k x_i^{\top} x_i$. By
+Courant--Fischer,
+\[
+  \lambda_1(B_i) = \min_{x \ne 0} \frac{x^{\top} B_i x}{x^{\top} x}
+  \le \frac{x_i^{\top} B_i x_i}{x_i^{\top} x_i} \le \lambda_k .
+\]
+To show that the inequality is strict, we consider two cases.
+
+\emph{Case 1: $x_i$ has a zero entry.} By \cref{L19:cor:pf} applied to the
+generalized Laplacian $B_i$, every eigenvector of $\lambda_1(B_i)$ is
+strictly positive or strictly negative, so $x_i$ is not one. The Rayleigh
+quotient of a symmetric matrix attains its minimum only at eigenvectors of
+the smallest eigenvalue, so
+$\lambda_1(B_i) < x_i^{\top} B_i x_i / x_i^{\top} x_i \le \lambda_k$.
+
+\emph{Case 2: $x_i$ is strictly positive.} Then $x_i^{\top} C_i y > 0$,
+and
+\[
+  x_i^{\top} B_i x_i < x_i^{\top} B_i x_i + x_i^{\top} C_i y
+  = \lambda_k x_i^{\top} x_i .
+\]
+Thus $\lambda_1(B_i) \le x_i^{\top} B_i x_i / x_i^{\top} x_i < \lambda_k$.
+\end{proof}
+
+By \cref{L19:claim:lmin}, for each $i$ there exist $\mu_i < \lambda_k$ and
+$\bar{w}_i \ne 0$ with $B_i \bar{w}_i = \mu_i \bar{w}_i$. Consider the
+principal submatrix of $L$ on $W_k$ and the vectors obtained by padding
+$\bar{w}_i$ with zeros:
+\[
+  \begin{bmatrix}
+    B_1 & & 0 \\
+    & \ddots & \\
+    0 & & B_t
+  \end{bmatrix}
+  \begin{pmatrix} 0 \\ \vdots \\ 0 \\ \bar{w}_i \\ 0 \\ \vdots \\ 0
+  \end{pmatrix}
+  = \mu_i
+  \begin{pmatrix} 0 \\ \vdots \\ 0 \\ \bar{w}_i \\ 0 \\ \vdots \\ 0
+  \end{pmatrix} .
+\]
+These $t$ eigenvectors have disjoint supports, so they are linearly
+independent, and the submatrix has at least $t$ eigenvalues smaller than
+$\lambda_k$, counted with multiplicity. By \cref{L19:cor:principal}, the
+$t$-th smallest eigenvalue of $L$ is at most the $t$-th smallest
+eigenvalue of the submatrix, so it is smaller than $\lambda_k$. Since
+$\lambda_k$ is the $k$-th smallest eigenvalue of $L$, this forces
+$t \le k - 1$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L19:thm:fiedler}]
+The matrix $L' = M^{-1/2} L_G M^{-1/2}$ is a generalized Laplacian with
+$G(L') = G$, and it has the same eigenvalues as the problem
+$L_G x = \lambda M x$. A vector $x$ is an eigenvector of that problem for
+$\lambda_k$ if and only if $M^{1/2} x$ is an eigenvector of $L'$ for
+$\lambda_k$. Since $M^{1/2}$ is diagonal with positive entries, $x$ and
+$M^{1/2} x$ have the same sign at every vertex, hence the same weak nodal
+domains. Now apply \cref{L19:thm:fiedlergl}.
+\end{proof}
+
+\subsection{Back to nodal domains}\label{L19:sec:backnodal}
+
+\begin{definition}\label{L19:def:support}
+The \emph{support} of $f \colon V \to \R$ is
+$\operatorname{support}(f) = \{ v \in V \mid f(v) \ne 0 \}$. Its positive
+and negative parts are the sets $f^{+}$ and $f^{-}$ of
+\cref{L19:def:fpm}, so that $\operatorname{support}(f) = f^{+} \cup f^{-}$.
+\end{definition}
+
+\begin{definition}\label{L19:def:minsupp}
+Let $A$ be a real symmetric matrix and $x$ an eigenvector of $A$ for the
+eigenvalue $\lambda$. Then $x$ has \emph{minimal support} if
+\added{there is no} eigenvector $y$ of $A$ for $\lambda$ with
+$\operatorname{support}(y) \subsetneq \operatorname{support}(x)$.
+\end{definition}
+
+\begin{theorem}\label{L19:thm:minsupp}
+Let $Q$ be a generalized Laplacian with graph $G = G(Q)$ and eigenvalues
+$\lambda_1 < \lambda_2 \le \dots \le \lambda_n$, and let $x$ be an
+eigenvector of $\lambda_2$ with minimal support. Then $G(x^{+})$ and
+$G(x^{-})$ are connected.
+\end{theorem}
+
+\added{Since $x$ takes both signs (as in the proof of
+\cref{L19:thm:fiedlergl}), such an $x$ has exactly two nodal domains.}
+
+The idea of the proof is the following. Suppose that $x$ is an eigenvector
+with two positive nodal domains, as in the first picture below. Consider
+the vector $\bar{x}$ that agrees with $x$ on one of them, with $-x$ on the
+other, and vanishes elsewhere, and adjust the two parts so that $\bar{x}$
+is orthogonal to the first eigenvector ($\bar{x} \perp \one$ for a
+Laplacian).
+\begin{center}
+\begin{tikzpicture}[thick, x=1cm, y=1cm]
+  \tikzset{blob/.pic={
+    \draw plot[smooth cycle, tension=0.75] coordinates
+      {(-1.0,0.55) (-0.3,0.35) (0.45,0.55) (1.35,0.3) (1.25,-0.6)
+       (0.4,-1.15) (-0.6,-1.0) (-1.05,-0.3)};
+    \fill[white] (-0.85,0.75) circle (0.42);
+    \fill[white] (0.95,0.75) circle (0.48);
+    \draw (-0.85,0.75) circle (0.42);
+    \draw (0.95,0.75) circle (0.48);
+  }}
+  \node at (-2.0, 0.1) {$x \equiv$};
+  \pic at (0,0) {blob};
+  \node at (-0.85,0.78) {$+$};
+  \node at (0.95,0.78) {$+$};
+  \node at (0.15,-0.45) {$-$};
+  \node at (-1.6,1.1) {$A_1$};
+  \node at (1.75,1.1) {$A_2$};
+  \begin{scope}[xshift=5.2cm]
+    \node at (-2.0, 0.1) {$\bar{x} \equiv$};
+    \pic at (0,0) {blob};
+    \node at (-0.85,0.78) {$\added{a}x$};
+    \node at (0.95,0.78) {$-\added{b}x$};
+    \node at (0.15,-0.45) {$0$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+The following claim makes this precise; it does not use minimality.
+
+\begin{claim}\label{L19:claim:picture}
+Let $Q$ and $\lambda_2$ be as in \cref{L19:thm:minsupp}, let $z_1 > 0$ be
+an eigenvector of $\lambda_1$, and let $x$ be an eigenvector of
+$\lambda_2$ such that $G(x^{+})$ is not connected. Let $A_1$ be the vertex
+set of one component of $G(x^{+})$, let $A_2 = x^{+} \setminus A_1$, and
+for $j = 1, 2$ let $x^{(j)}$ agree with $x$ on $A_j$ and vanish elsewhere.
+Set $a = z_1^{\top} x^{(2)}$, $b = z_1^{\top} x^{(1)}$ and
+$\bar{x} = a x^{(1)} - b x^{(2)}$. Then $\bar{x} \ne 0$,
+$\bar{x} \perp z_1$,
+\[
+  \frac{\bar{x}^{\top} Q \bar{x}}{\bar{x}^{\top} \bar{x}}
+  \mathrel{\added{\le}} \frac{x^{\top} Q x}{x^{\top} x}
+  \quad\text{\added{and}}\quad
+  \operatorname{support}(\bar{x}) \subsetneq \operatorname{support}(x) .
+\]
+\end{claim}
+
+\begin{proof}
+\added{The sets $A_1$ and $A_2$ are nonempty, and $x^{(1)}, x^{(2)} \ge 0$
+are nonzero with disjoint supports. Since $z_1 > 0$, we have $a, b > 0$,
+so $\bar{x} \ne 0$, and $z_1^{\top} \bar{x} = ab - ba = 0$. The support of
+$\bar{x}$ is $A_1 \cup A_2 = x^{+}$, which is a proper subset of
+$\operatorname{support}(x)$ because $x^{-} \ne \emptyset$ (as in the proof
+of \cref{L19:thm:fiedlergl}).}
+
+\added{No edge of $G$ joins $A_1$ to $A_2$, so $Q_{uv} = 0$ for $u \in
+A_1$ and $v \in A_2$, and
+\[
+  \bar{x}^{\top} Q \bar{x}
+  = a^2 \, x^{(1)\top} Q x^{(1)} + b^2 \, x^{(2)\top} Q x^{(2)} .
+\]
+Fix $j \in \{1, 2\}$ and $u \in A_j$. Then
+\[
+  \lambda_2 x_u = (Q x)_u = (Q x^{(j)})_u + \sum_{v \notin A_j} Q_{uv} x_v .
+\]
+If $v \notin A_j$ and $Q_{uv} \ne 0$, then $v$ is a neighbor of $u$ outside
+$A_j$. Since $A_j$ is a union of components of $G(x^{+})$, the vertex $v$
+is not in $x^{+}$, so $x_v \le 0$ and $Q_{uv} x_v \ge 0$. Hence
+$(Q x^{(j)})_u \le \lambda_2 x_u$. Multiplying by $x_u > 0$ and adding over
+$u \in A_j$ gives
+$x^{(j)\top} Q x^{(j)} \le \lambda_2 \, x^{(j)\top} x^{(j)}$. Therefore
+\[
+  \bar{x}^{\top} Q \bar{x}
+  \le \lambda_2 \bigl( a^2 \, x^{(1)\top} x^{(1)}
+    + b^2 \, x^{(2)\top} x^{(2)} \bigr)
+  = \lambda_2 \, \bar{x}^{\top} \bar{x} ,
+\]
+and $\lambda_2 = x^{\top} Q x / x^{\top} x$ because $Q x = \lambda_2 x$.}
+\end{proof}
+
+\begin{proof}[Proof of \cref{L19:thm:minsupp}]
+\added{Suppose that $G(x^{+})$ is not connected, and let $\bar{x}$ be as in
+\cref{L19:claim:picture}. Let $u_1 = z_1 / \norm{z_1}, u_2, \dots, u_n$
+be orthonormal eigenvectors of $Q$ with $Q u_i = \lambda_i u_i$. Since
+$\bar{x} \perp z_1$, we can write $\bar{x} = \sum_{i \ge 2} c_i u_i$, and
+\[
+  \lambda_2 \ge \frac{\bar{x}^{\top} Q \bar{x}}{\bar{x}^{\top} \bar{x}}
+  = \frac{\sum_{i \ge 2} c_i^2 \lambda_i}{\sum_{i \ge 2} c_i^2}
+  \ge \lambda_2 .
+\]
+So equality holds throughout, which forces $c_i = 0$ whenever
+$\lambda_i > \lambda_2$. Hence $\bar{x}$ is an eigenvector of $\lambda_2$
+with $\operatorname{support}(\bar{x}) \subsetneq
+\operatorname{support}(x)$, which contradicts the minimality of the support
+of $x$. Thus $G(x^{+})$ is connected. The vector $-x$ is also an
+eigenvector of $\lambda_2$ with minimal support, and $(-x)^{+} = x^{-}$, so
+$G(x^{-})$ is connected as well.}
+\end{proof}

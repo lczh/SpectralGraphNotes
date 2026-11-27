@@ -1,0 +1,67 @@
+% Spectral Graph Theory notes (CMU 15-859N, Spring 2020). Build: latexmk -pdf main.tex
+\documentclass[11pt]{article}
+\usepackage{preamble}
+\hypersetup{pdftitle={Spectral Graph Theory (CMU 15-859N, Spring 2020)},
+  pdfauthor={Gary L. Miller; transcribed and typeset by Lichen Zhang}}
+
+\begin{document}
+
+\title{Spectral Graph Theory Notes}
+\author{Instructor: Gary L.~Miller\\
+Notes compiled by: Lichen Zhang\\
+Carnegie Mellon University\\
+15-859N Spectral Graph Theory}
+\date{Spring 2020}
+\maketitle
+\ifreviewbuild
+  \begin{center}\begin{minipage}{0.8\textwidth}
+    \small\textbf{Review build.}
+    Text in \textcolor{addedcolor}{blue} was added by the transcriber and
+    is not in the source notes. A superscript question mark marks an
+    uncertain reading of the handwriting, as in \unclear{example}.
+    A framed box marks a figure that has not been redrawn yet.
+  \end{minipage}\end{center}
+\fi
+
+\tableofcontents
+
+\clearpage\setcounter{section}{0}\input{chapters/L01-introduction}% 2020-01-13, Introduction and course topics
+\clearpage\setcounter{section}{1}\input{chapters/L02-laplacian-effective-resistance}% 2020-01-15, Graph Laplacian, effective resistance, energy
+\clearpage\setcounter{section}{2}\input{chapters/L03-energy-rayleigh-monotonicity}% 2020-01-17, Energy and Rayleigh's monotonicity law
+\clearpage\setcounter{section}{3}\input{chapters/L04-random-walks-commute-time}% 2020-01-22, Random walks on graphs and commute time
+\clearpage\setcounter{section}{4}\input{chapters/L05-random-walks-mixing}% 2020-01-24, Random walks and mixing times
+\clearpage\setcounter{section}{5}\input{chapters/L06-perron-frobenius}% 2020-01-27, Perron-Frobenius and symmetric Perron-Frobenius
+\clearpage\setcounter{section}{6}\input{chapters/L07-differential-equations}% 2020-01-29, Differential equations, matrix exponentials and Laplacians
+\clearpage\setcounter{section}{7}\input{chapters/L08-sparsifiers-ahlswede-winter}% 2020-02-03, Graph sparsifiers and the Ahlswede-Winter theorem
+\clearpage\setcounter{section}{8}\input{chapters/L09-bounding-eigenvalues}% 2020-02-05, Bounding eigenvalues, Courant-Fischer, path embedding
+\clearpage\setcounter{section}{9}\input{chapters/L10-golden-thompson}% 2020-02-07, Golden-Thompson inequality via Weyl's majorant theorem
+\clearpage\setcounter{section}{10}\input{chapters/L11-matrix-chernoff}% 2020-02-10, Matrix Chernoff bounds (Ahlswede-Winter, Tropp)
+\clearpage\setcounter{section}{11}\input{chapters/L12-cheeger}% 2020-02-12, Graph cuts and eigenvalues: Cheeger inequality
+\clearpage\setcounter{section}{12}\input{chapters/L13-direct-solvers-nested-dissection}% 2020-02-17, Direct linear solvers, nested dissection for planar graphs
+\clearpage\setcounter{section}{13}\input{chapters/L14-basic-iterative-methods}% 2020-02-19, Basic iterative method, extrapolation, Chebyshev acceleration
+\clearpage\setcounter{section}{14}\input{chapters/L15-conjugate-gradient-steepest-descent}% 2020-02-21, Conjugate gradient method and steepest descent
+\clearpage\setcounter{section}{15}\input{chapters/L16-conjugate-gradient-continued}% 2020-02-24, Conjugate gradient continued
+\clearpage\setcounter{section}{16}\input{chapters/L17-preconditioned-cg-lsst}% 2020-02-26, Preconditioned CG and low-stretch spanning trees
+\clearpage\setcounter{section}{17}\input{chapters/L18-preconditioned-cg-lsst-continued}% 2020-03-04, Preconditioned CG and LSST continued
+\clearpage\setcounter{section}{18}\input{chapters/L19-fiedler-nodal-domains}% 2020-03-18, Fiedler's theorem (nodal domains) and generalized Laplacians
+\clearpage\setcounter{section}{19}\input{chapters/L20-iterative-eigenvalue-methods}% 2020-03-20, Eigenvalues and eigenvectors by iterative methods (power and inverse iteration)
+\clearpage\setcounter{section}{20}\input{chapters/L21-spectral-max-cut}% 2020-03-23, Graph maximum cut via spectral methods (Trevisan)
+\clearpage\setcounter{section}{21}\input{chapters/L23-nearly-mlogn-solver}% 2020-03-30, Solving graph Laplacians in nearly O(m log n) time
+\clearpage\setcounter{section}{22}\input{chapters/L24-fast-solver-components}% 2020-04-01, Components of the fast Laplacian solver (solver chain)
+\clearpage\setcounter{section}{23}\input{chapters/L25-local-pagerank}% 2020-04-03, Random walks with restarts, local PageRank, spilling paint
+\clearpage\setcounter{section}{24}\input{chapters/L26-sdd-solvers}% 2020-04-08, Solving symmetric diagonally dominant (SDD) systems
+\clearpage\setcounter{section}{25}\input{chapters/L27-counting-spanning-trees}% 2020-04-10, Counting spanning trees (matrix-tree theorem)
+\clearpage\setcounter{section}{26}\input{chapters/L28-markov-chain-tree-theorem}% 2020-04-13, Markov chain tree theorem
+\clearpage\setcounter{section}{27}\input{chapters/L29-random-spanning-trees}% 2020-04-15, Generating random spanning trees via random walks
+\clearpage\setcounter{section}{28}\input{chapters/L30-random-walks-bipartite-matching}% 2020-04-17, Random walks and perfect bipartite matching
+\clearpage\setcounter{section}{29}\input{chapters/L31-guest-ml-basics}% 2020-04-20, Guest: machine learning basics for graph neural networks
+\clearpage\setcounter{section}{30}\input{chapters/L32-guest-backprop-regularization}% 2020-04-22, Guest: backpropagation, generalization, regularization, ML on graphs
+\clearpage\setcounter{section}{31}\input{chapters/L33-guest-graph-neural-networks}% 2020-04-24, Guest: graph neural network models (GCN)
+\clearpage\setcounter{section}{32}\input{chapters/L34-max-flow-electrical-flow}% 2020-04-29, Maximum flow via electrical flow
+\clearpage\setcounter{section}{33}\input{chapters/L35-nesterov-lrs-max-flow}% 2020-05-01, Nesterov's gradient method and the LRS approximate max-flow algorithm
+
+\clearpage\phantomsection\addcontentsline{toc}{section}{References}
+\bibliographystyle{alpha}
+\bibliography{refs}
+
+\end{document}

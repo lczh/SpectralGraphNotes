@@ -1,0 +1,288 @@
+\section{Conjugate Gradient Method and Steepest Descent}\label{ch:L15}
+\chaptersource{Lecture of February 21, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture begins the study of gradient methods for solving $Ax = b$
+with $A$ symmetric positive definite, which continues with the conjugate
+gradient method in \cref{ch:L16}. Solving the system is equivalent to
+minimizing a convex quadratic function $F$ whose gradient is $Ax - b$, so
+Richardson's method from \cref{ch:L14} is gradient descent with a fixed
+step size. Steepest descent instead chooses each step size by minimizing
+$F$ along the search direction. Using the Kantorovich inequality, we show
+that each step of steepest descent reduces the error in the $A$-norm by
+the factor $(\kappa - 1)/(\kappa + 1)$, where $\kappa$ is the condition
+number. A two-dimensional example shows a single step in detail.
+
+Throughout this lecture, $A$ is an $n \times n$ symmetric positive
+definite (SPD) matrix, $b \in \R^n$, and $\bar{x} = A^{-1} b$ is the
+solution of $Ax = b$.
+
+\subsection{Linear systems as minimization problems}\label{L15:sec:intro}
+
+We start with steepest descent. Consider the \emph{elliptical bowl}
+\[
+  M(x) = (\bar{x} - x)^{\top} A (\bar{x} - x), \qquad x \in \R^n .
+\]
+Since $A$ is positive definite, $M(x) \ge 0$, with equality only at
+$x = \bar{x}$. So $\bar{x}$ is the unique minimizer of $M$. The level sets
+of $M$ are ellipsoids centered at $\bar{x}$, and their principal axes are
+the eigenvectors of $A$.
+
+Expanding, and using $A\bar{x} = b$ and the symmetry of $A$,
+\begin{align*}
+  M(x) &= \bar{x}^{\top} A \bar{x} - 2 x^{\top} A \bar{x} + x^{\top} A x \\
+       &= \underbrace{\bar{x}^{\top} b}_{\text{constant}} - 2 x^{\top} b + x^{\top} A x .
+\end{align*}
+Hence $M(x) = 2F(x) + \bar{x}^{\top} b$, where
+\[
+  F(x) = \frac{1}{2}\, x^{\top} A x - x^{\top} b ,
+\]
+and it suffices to minimize $F$: its unique minimizer is $\bar{x}$.
+
+\subsection{Crash course on matrix calculus}\label{L15:sec:calculus}
+
+Let $G \colon \R^n \to \R$ be a differentiable function,
+$G(x_1, \dots, x_n) = y$.
+
+\begin{definition}\label{L15:def:gradient}
+The \emph{gradient} of $G$ is
+$\nabla G = \Bigl(\dfrac{\partial G}{\partial x_1}, \dots,
+\dfrac{\partial G}{\partial x_n}\Bigr)$.
+\end{definition}
+
+The gradient is linear, so
+\[
+  \nabla F(u) = \frac{1}{2} \nabla \bigl(u^{\top} A u\bigr) - \nabla \bigl(u^{\top} b\bigr) .
+\]
+
+\begin{claim}\label{L15:claim:linear}
+$\dfrac{\partial\, u^{\top} b}{\partial u_i} = b_i$.
+\end{claim}
+
+\begin{proof}
+With $e_i$ the $i$th standard basis vector,
+\[
+  \frac{\partial\, u^{\top} b}{\partial u_i}
+  = \lim_{h \to 0} \frac{(u + h e_i)^{\top} b - u^{\top} b}{h}
+  = \lim_{h \to 0} \frac{h e_i^{\top} b}{h} = b_i . \qedhere
+\]
+\end{proof}
+
+Similarly, since $A$ is symmetric,
+\[
+  \frac{\partial\, u^{\top} A u}{\partial u_i} = 2 (Au)_i .
+\]
+\added{Indeed,
+$(u + h e_i)^{\top} A (u + h e_i) - u^{\top} A u
+= 2h\, e_i^{\top} A u + h^2 a_{ii}$, using $u^{\top} A e_i = e_i^{\top} A u$;
+dividing by $h$ and letting $h \to 0$ gives $2 (Au)_i$.} Thus
+\[
+  \nabla F(u) = Au - b .
+\]
+In particular, $-\nabla F(u) = b - Au$ is the residual of $u$, and
+$\nabla F(u) = 0$ exactly when $u = \bar{x}$.
+
+\subsection{Richardson's algorithm and a variable step size}\label{L15:sec:stepsize}
+
+Richardson's algorithm is
+\[
+  x^{(n+1)} = x^{(n)} + \alpha\bigl(b - A x^{(n)}\bigr), \qquad \alpha = 1 .
+\]
+Since $b - A x^{(n)} = -\nabla F(x^{(n)})$, each step moves in the
+direction of steepest descent of $F$. Thus Richardson's algorithm is
+steepest descent with the fixed step size $\alpha = 1$, and the
+extrapolated method of \cref{ch:L14} is the optimal fixed-size method. Our
+goal is a variable-size method.
+
+The idea is to pick, at each step, the $\alpha \in \R$ that minimizes
+$F\bigl(x^{(n)} + \alpha g\bigr)$, where $g = \nabla F(x^{(n)})$. We do this
+for a general search direction. Let
+\begin{enumerate}
+  \item $u$ be some guess,
+  \item $d \neq 0$ a search direction,
+  \item $\alpha$ the step size, and
+  \item $g = \nabla F(u) = Au - b$ the gradient at $u$.
+\end{enumerate}
+Then
+\begin{align*}
+  F(u + \alpha d)
+  &= \frac{1}{2}(u + \alpha d)^{\top} A (u + \alpha d) - b^{\top}(u + \alpha d) \\
+  &= \frac{1}{2} u^{\top} A u + \alpha u^{\top} A d + \frac{1}{2}\alpha^2 d^{\top} A d
+     - b^{\top} u - \alpha b^{\top} d ,
+\end{align*}
+so
+\begin{align*}
+  \frac{d F(u + \alpha d)}{d \alpha}
+  &= u^{\top} A d + \alpha d^{\top} A d - b^{\top} d \\
+  &= d^{\top}(Au - b) + \alpha d^{\top} A d \\
+  &= d^{\top} g + \alpha d^{\top} A d .
+\end{align*}
+As a function of $\alpha$, $F(u + \alpha d)$ is a quadratic polynomial
+with leading coefficient $\frac{1}{2} d^{\top} A d > 0$, so it is
+minimized exactly where its derivative vanishes:
+\[
+  d^{\top} g + \alpha d^{\top} A d = 0 ,
+  \qquad\text{that is,}\qquad
+  \alpha = \frac{-d^{\top} g}{d^{\top} A d} .
+\]
+
+\begin{claim}\label{L15:claim:perp}
+For this $\alpha$, the new gradient is orthogonal to the search
+direction: $\nabla F(u \mathbin{\added{+}} \alpha d) \perp d$.
+\end{claim}
+
+\begin{proof}
+\begin{align*}
+  d^{\top}\bigl(A(u \mathbin{\added{+}} \alpha d) - b\bigr)
+  &= d^{\top}(Au - b) \mathbin{\added{+}} \alpha d^{\top} A d \\
+  &= d^{\top} g - d^{\top} g = 0 . \qedhere
+\end{align*}
+\end{proof}
+
+\subsection{Steepest descent}\label{L15:sec:sd}
+
+Steepest descent applies this line search with $d = g$.
+
+\begin{algorithm}[steepest descent]\label{L15:alg:sd}
+\leavevmode
+\begin{description}
+  \item[Input:] $A$, $b$, with $A$ SPD.
+  \item[Init:] $x^{(0)} = 0$.
+  \item[Iteration:] for $n = 0, 1, 2, \dots$, let $g = A x^{(n)} - b$; if
+  $g = 0$, stop. Otherwise set
+  \[
+    x^{(n+1)} = x^{(n)} + \alpha g, \qquad \text{where} \quad
+    \alpha = -\, g^{\top} g \big/ g^{\top} A g .
+  \]
+\end{description}
+\end{algorithm}
+
+Since $\alpha < 0$, each step moves along $-g$, the direction of steepest
+descent, and when the algorithm stops, $x^{(n)} = \bar{x}$.
+
+\subsection{Convergence rate}\label{L15:sec:rate}
+
+\begin{lemma}[Kantorovich lemma]\label{L15:lem:kantorovich}
+Let $B$ be SPD, with largest and smallest eigenvalues $\lambda_M$ and
+$\lambda_m$. Then for every $x \neq 0$,
+\[
+  \frac{(x^{\top} B x)(x^{\top} B^{-1} x)}{(x^{\top} x)^2}
+  \le \frac{(\lambda_M + \lambda_m)^2}{4 \lambda_M \lambda_m} .
+\]
+\end{lemma}
+
+We do not prove the lemma here; see \cite[Chapter~5, p.~132]{saad1996iterative}.
+
+\begin{definition}\label{L15:def:anorm}
+The \emph{$A$-norm} of $x \in \R^n$ is $\norm{x}_A = (x^{\top} A x)^{1/2}$,
+and $x, y$ are \emph{$A$-orthogonal}, written $x \perp_A y$, if
+$x^{\top} A y = 0$.
+\end{definition}
+
+Let $A^{1/2}$ be the SPD square root of $A$: if $A = U \Lambda U^{\top}$
+with $U$ orthogonal and $\Lambda$ diagonal, then
+$A^{1/2} = U \Lambda^{1/2} U^{\top}$. Then
+$x^{\top} A y = (A^{1/2} x)^{\top} (A^{1/2} y)$, so
+$\norm{x}_A = \norm{A^{1/2} x}$, and $x \perp_A y$ if and only if
+$A^{1/2} x \perp A^{1/2} y$.
+
+\begin{theorem}\label{L15:thm:sdrate}
+Let $\lambda_M$ and $\lambda_m$ be the largest and smallest eigenvalues of
+$A$, let $\kappa = \lambda_M / \lambda_m$, and let
+$\varepsilon^{(k)} = \bar{x} - x^{(k)}$ be the errors of steepest descent.
+Then, for every $k$ such that $x^{(k+1)}$ is defined,
+\begin{align*}
+  \norm{\varepsilon^{(k+1)}}_A
+  &\le \Bigl(\frac{\lambda_M - \lambda_m}{\lambda_M + \lambda_m}\Bigr)
+       \norm{\varepsilon^{(k)}}_A
+  = \Bigl(\frac{\kappa - 1}{\kappa + 1}\Bigr) \norm{\varepsilon^{(k)}}_A .
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+See also \cite[Chapter~5, p.~133]{saad1996iterative}.
+\added{Write $\varepsilon = \varepsilon^{(k)}$ and let $r = -g = b - Ax^{(k)}$,
+which is nonzero because $x^{(k+1)}$ is defined. Then $r = A\varepsilon$,
+and the step is $x^{(k+1)} = x^{(k)} + t r$ with
+$t = r^{\top} r / r^{\top} A r$, so $\varepsilon^{(k+1)} = \varepsilon - t r$.
+Hence
+\begin{align*}
+  \norm{\varepsilon^{(k+1)}}_A^2
+  &= \varepsilon^{\top} A \varepsilon - 2t\, r^{\top} A \varepsilon
+     + t^2\, r^{\top} A r
+   = \norm{\varepsilon}_A^2 - 2t\, r^{\top} r + t^2\, r^{\top} A r \\
+  &= \norm{\varepsilon}_A^2 - \frac{(r^{\top} r)^2}{r^{\top} A r}
+   = \norm{\varepsilon}_A^2 \Bigl(1 - \frac{(r^{\top} r)^2}
+     {(r^{\top} A r)(r^{\top} A^{-1} r)}\Bigr) ,
+\end{align*}
+where the last step uses
+$\norm{\varepsilon}_A^2 = \varepsilon^{\top} A \varepsilon = r^{\top} A^{-1} r$.
+By \cref{L15:lem:kantorovich} with $B = A$ and $x = r$,
+\[
+  \norm{\varepsilon^{(k+1)}}_A^2
+  \le \norm{\varepsilon}_A^2 \Bigl(1 - \frac{4 \lambda_M \lambda_m}
+    {(\lambda_M + \lambda_m)^2}\Bigr)
+  = \Bigl(\frac{\lambda_M - \lambda_m}{\lambda_M + \lambda_m}\Bigr)^2
+    \norm{\varepsilon}_A^2 . \qedhere
+\]}
+\end{proof}
+
+\begin{remark}
+The factor is $(\kappa - 1)/(\kappa + 1) = 1 - 2/(\kappa + 1)$, which is
+about $1 - 2/\kappa$ for large $\kappa$: the same factor as the optimal
+fixed step of the extrapolated method in \cref{ch:L14}.
+\end{remark}
+
+\subsection{Steepest descent: an example}\label{L15:sec:example}
+
+\begin{example}
+Let $n = 2$ and
+\[
+  A = \begin{pmatrix} 1 & 0 \\ 0 & 10 \end{pmatrix}, \quad
+  b = \begin{pmatrix} 0 \\ 0 \end{pmatrix}, \quad
+  \bar{x} = \begin{pmatrix} 0 \\ 0 \end{pmatrix}, \quad
+  x^{(0)} = \begin{pmatrix} 9 \\ 1 \end{pmatrix}.
+\]
+The residual is
+\[
+  r = b - A x^{(0)}
+  = -\begin{pmatrix} 1 & 0 \\ 0 & 10 \end{pmatrix}\begin{pmatrix} 9 \\ 1 \end{pmatrix}
+  = -\begin{pmatrix} 9 \\ 10 \end{pmatrix},
+\]
+so the gradient is $g = -r = (9, 10)^{\top}$. The level curves of the
+elliptical bowl are the ellipses $x_1^2 + 10 x_2^2 = c$; the figure shows
+the one with $c = 10$, and the direction $-\nabla F$ of the first step:
+\begin{center}
+\begin{tikzpicture}[scale=0.55, every node/.style={font=\footnotesize}]
+  \draw[->] (-5,0) -- (10.2,0);
+  \draw[->] (0,-2.2) -- (0,2.2);
+  \draw (0,0) ellipse ({sqrt(10)} and 1);
+  \node[above left] at (0,1) {$1$};
+  \node[below right] at (0,-1) {$-1$};
+  \node[below left] at ({-sqrt(10)},-0.6) {$-\sqrt{10}$};
+  \node[below] at ({sqrt(10)+0.6},-0.9) {$\sqrt{10}$};
+  \fill (9,1) circle (2.5pt);
+  \node[right] at (9,1.1) {$(9,1) = x^{(0)}$};
+  \draw[->] (9,1) -- (7.4,-0.78);
+  \node at (9.6,-1.2) {$-\nabla F$};
+  \draw[->] (9.2,-0.9) to[bend right=20] (7.9,-0.35);
+\end{tikzpicture}
+\end{center}
+The step size of \cref{L15:alg:sd} is
+\[
+  \alpha = -\frac{g^{\top} g}{g^{\top} A g} = -\frac{181}{81 + 1000}
+  = -\frac{181}{1081},
+\]
+so
+\[
+  x^{(1)} = x^{(0)} + \alpha g = \begin{pmatrix} 9 \\ 1 \end{pmatrix}
+  - \Bigl(\frac{181}{1081}\Bigr)\begin{pmatrix} 9 \\ 10 \end{pmatrix} .
+\]
+Its second coordinate is
+\[
+  x^{(1)}_2 = 1 - \frac{1810}{1081} = \frac{-729}{1081}
+  \added{\approx -0.67} .
+\]
+We overshot: the second coordinate of the minimizer $\bar{x}$ is $0$, and
+the first step carries the second coordinate from $1$ past $0$.
+\end{example}

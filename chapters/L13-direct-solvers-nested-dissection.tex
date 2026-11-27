@@ -1,0 +1,1114 @@
+\section{Direct Linear Solvers, Nested Dissection for Planar Graphs}\label{ch:L13}
+\chaptersource{Lecture of February 17, 2020. Based on Gary L.~Miller's
+handwritten notes. Zhen Zhou's scribe notes for this lecture were used as a
+reading aid.}
+
+This lecture studies direct methods, which solve a sparse linear system
+$Mx = b$ exactly. Gaussian elimination factors $M$ into triangular
+matrices, and for symmetric positive definite matrices every pivot order
+works, so the order can be chosen to keep the factors sparse. We translate
+pivoting into an operation on the graph of $M$: pivoting a vertex turns its
+neighborhood into a clique, and the new edges are the fill. We compare
+pivot orders on trees, interval graphs and chordal graphs, and show that
+the graphs with fill added are always chordal. For the square mesh, the
+column-by-column order has fill $\Omega(n^{3/2})$, while nested dissection
+achieves fill $O(n \log n)$ and work $O(n^{3/2})$; with block elimination
+and a fast dense solver, the work drops to $O(n^{\alpha/2})$.
+
+\subsection{Direct linear system solvers}\label{L13:sec:direct}
+
+Throughout this lecture, $M$ is an $n \times n$ matrix over a field, and
+$w(M)$ denotes the number of nonzero entries of $M$. We are interested in
+sparse matrices, for which $w(M)$ is much smaller than $n^2$. Given $M$
+and a vector $b$, a \emph{direct method} solves $Mx = b$ exactly: it
+performs a finite number of arithmetic operations and returns the exact
+solution $x$.
+
+The simplest case is a triangular system. A matrix $L$ is \emph{lower
+triangular} if $l_{ij} = 0$ whenever $j > i$, that is,
+\[
+  L = \begin{pmatrix} * & & 0 \\ & \ddots & \\ * & & * \end{pmatrix},
+\]
+and a matrix is \emph{upper triangular} if its transpose is lower
+triangular.
+
+\begin{claim}\label{L13:claim:lower}
+Let $L$ be an $n \times n$ lower triangular matrix with nonzero diagonal
+entries. Then for every $b$, the system $Lx = b$ has a unique solution, and
+it can be computed with $O(w(L))$ arithmetic operations.
+\end{claim}
+
+\begin{proof}
+The first equation reads $l_{11} x_1 = b_1$, so $x_1 = b_1 / l_{11}$.
+Substituting this value into the other equations leaves the system
+\[
+  \begin{pmatrix} l_{22} & & 0 \\ \vdots & \ddots & \\ l_{n2} & \cdots & l_{nn} \end{pmatrix}
+  \begin{pmatrix} x_2 \\ \vdots \\ x_n \end{pmatrix} = b' ,
+  \qquad b'_i = b_i - l_{i1} x_1 \quad (2 \le i \le n),
+\]
+which is again lower triangular with nonzero diagonal entries. Computing
+$x_1$ and $b'$ takes one division, and one multiplication and one
+subtraction for each nonzero entry $l_{i1}$ with $i \ge 2$; that is,
+$O(1)$ operations per nonzero entry of the first column of $L$. By
+induction on $n$, the remaining unknowns are determined uniquely, and the
+total number of operations is $O(w(L))$.
+\end{proof}
+
+The same argument, solving for $x_n$ first, applies to upper triangular
+matrices with nonzero diagonal entries. We write $U$ for an
+upper triangular matrix.
+
+Suppose that $M = LU$, where $L$ is lower triangular and
+$U$ is upper triangular, both with nonzero diagonal entries.
+Then we can solve $Mx = b$ with $O(w(L) + w(U))$ operations, as
+follows.
+
+\begin{algorithm}\label{L13:alg:lu-solve}
+Given $L$, $U$ and $b$ with $M = LU$:
+\begin{enumerate}
+  \item solve $Ly = b$;
+  \item solve $U x = y$.
+\end{enumerate}
+\end{algorithm}
+
+Then $Mx = LU x = Ly = b$, and by \cref{L13:claim:lower} each step
+takes $O(w(L))$ or $O(w(U))$ operations.
+
+\subsection{Computing an LU decomposition}\label{L13:sec:lu}
+
+An $LU$ decomposition is computed by Gaussian elimination; for
+symmetric positive definite matrices, its symmetric form is the Cholesky
+decomposition. Gaussian elimination may require pivoting, that is,
+reordering the rows, as the following example shows.
+
+\begin{example}
+Let
+\[
+  M = \begin{pmatrix} 1 & 1 & 0 \\ 1 & 1 & 1 \\ 1 & 2 & 1 \end{pmatrix}.
+\]
+Subtracting row~1 from rows~2 and~3 is multiplication on the left by a
+lower triangular matrix:
+\[
+  \begin{pmatrix} 1 & 0 & 0 \\ -1 & 1 & 0 \\ -1 & 0 & 1 \end{pmatrix}
+  \begin{pmatrix} 1 & 1 & 0 \\ 1 & 1 & 1 \\ 1 & 2 & 1 \end{pmatrix}
+  =
+  \begin{pmatrix} 1 & 1 & 0 \\ 0 & 0 & 1 \\ 0 & 1 & 1 \end{pmatrix}.
+\]
+The next step should clear the entry in position $(3, 2)$ by subtracting
+a multiple of row~2 from row~3. This is impossible, because the entry in
+position $(2, 2)$, the pivot, is $0$. So we swap rows~2 and~3 of $M$ and
+start over:
+\[
+  \begin{pmatrix} 1 & 0 & 0 \\ -1 & 1 & 0 \\ -1 & 0 & 1 \end{pmatrix}
+  \begin{pmatrix} 1 & 1 & 0 \\ 1 & 2 & 1 \\ 1 & 1 & 1 \end{pmatrix}
+  =
+  \begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \\ 0 & 0 & 1 \end{pmatrix},
+\]
+which is already upper triangular.
+\end{example}
+
+\subsubsection{Elimination in general}
+
+We assume that the rows of $M$ have been ordered in advance
+($M \leftarrow PM$ for a permutation matrix $P$) so that elimination never
+meets a zero pivot. Let $e_i$ denote the $i$th standard basis vector. For
+$1 \le i \le n - 1$, let
+\[
+  L_i = I + \ell_i e_i^{\top} =
+  \begin{pmatrix}
+    1 &        &        &        &   \\
+      & \ddots &        &        &   \\
+      &        & 1      &        &   \\
+      &        & *      & \ddots &   \\
+      &        & \vdots &        &   \\
+      &        & *      &        & 1
+  \end{pmatrix},
+\]
+the identity except for the starred entries in column $i$ below the
+diagonal; the vector $\ell_i$ holds these entries, so its first $i$
+entries are $0$. Step $i$ of elimination multiplies on the left by $L_i$,
+with the entries of $\ell_i$ chosen to clear column $i$ below the
+diagonal: if $M^{(i)} = L_{i-1} \cdots L_1 M$, then
+$(\ell_i)_j = -M^{(i)}_{ji} / M^{(i)}_{ii}$ for $j > i$. After $n - 1$
+steps,
+\[
+  L_{n-1} \cdots L_2 L_1 M = U
+\]
+is upper triangular.
+
+Let $L \coloneqq L_{n-1} \cdots L_1$, so that $LM = U$. As a
+product of lower triangular matrices, $L$ is lower triangular, but its
+entries have no simple closed form. Its inverse
+\[
+  L^{-1} = L_1^{-1} \cdots L_{n-1}^{-1}
+\]
+is much simpler.
+
+\begin{claim}\label{L13:claim:inverse}
+If
+\[
+  L_1 = \begin{pmatrix}
+    1       &   &        &   \\
+    a_1     & 1 &        &   \\
+    \vdots  &   & \ddots &   \\
+    a_{n-1} &   &        & 1
+  \end{pmatrix},
+  \quad\text{then}\quad
+  L_1^{-1} = \begin{pmatrix}
+    1        &   &        & 0 \\
+    -a_1     & 1 &        &   \\
+    \vdots   &   & \ddots &   \\
+    -a_{n-1} &   &        & 1
+  \end{pmatrix}.
+\]
+If moreover
+\[
+  L_2 = \begin{pmatrix}
+    1      &         &   &        & 0 \\
+    0      & 1       &   &        &   \\
+    \vdots & b_1     & 1 &        &   \\
+    \vdots & \vdots  & 0 & \ddots &   \\
+    0      & b_{n-2} & 0 &        & 1
+  \end{pmatrix},
+  \quad\text{then}\quad
+  L_1^{-1} L_2^{-1} = \begin{pmatrix}
+    1        &          &   &        & 0 \\
+    -a_1     & 1        &   &        &   \\
+    \vdots   & -b_1     & 1 &        &   \\
+    \vdots   & \vdots   & 0 & \ddots &   \\
+    -a_{n-1} & -b_{n-2} & 0 &        & 1
+  \end{pmatrix}.
+\]
+In general, $L_i^{-1} = I - \ell_i e_i^{\top}$ and
+$L_1^{-1} \cdots L_{n-1}^{-1} = I - \sum_{i=1}^{n-1} \ell_i e_i^{\top}$.
+\end{claim}
+
+\begin{proof}
+\added{For $i \le j$, the product $e_i^{\top} \ell_j$ is the $i$th entry
+of $\ell_j$, which is $0$. Hence
+$(I + \ell_i e_i^{\top})(I - \ell_i e_i^{\top})
+= I - \ell_i (e_i^{\top} \ell_i) e_i^{\top} = I$. Expanding the product
+$(I - \ell_1 e_1^{\top}) \cdots (I - \ell_{n-1} e_{n-1}^{\top})$, every
+term with two or more factors $\ell_i e_i^{\top}$ contains a factor
+$e_i^{\top} \ell_j$ with $i < j$, so it vanishes, and only
+$I - \sum_i \ell_i e_i^{\top}$ remains. The two displayed matrices are the
+cases $L_1^{-1}$ and $L_1^{-1} L_2^{-1}$.}
+\end{proof}
+
+\begin{claim}\label{L13:claim:sum}
+$L^{-1} = nI - L_1 - \cdots - L_{n-1}$.
+\end{claim}
+
+\begin{proof}
+\added{We have $\sum_{i=1}^{n-1} L_i = (n - 1) I + \sum_i \ell_i e_i^{\top}$,
+so $nI - \sum_i L_i = I - \sum_i \ell_i e_i^{\top}$, which equals $L^{-1}$
+by \cref{L13:claim:inverse}.}
+\end{proof}
+
+Hence
+\[
+  M = L^{-1} U,
+\]
+where $L^{-1}$ is lower triangular with unit diagonal, and its entries
+below the diagonal are the negated entries of the $\ell_i$. This is the
+$LU$ decomposition computed by Gaussian elimination.
+
+\subsection{Symmetric positive definite matrices}\label{L13:sec:spd}
+
+For general matrices the order of the pivots is constrained, as the
+example shows. For the important class of symmetric positive definite
+matrices we may pick any pivot order.
+
+\begin{definition}
+A real $n \times n$ matrix $M$ is \emph{symmetric positive definite}
+(SPD) if
+\begin{enumerate}
+  \item $M$ is symmetric: $M^{\top} = M$, and
+  \item $M$ is positive definite: $x^{\top} M x > 0$ for every $x \neq 0$;
+  equivalently, all eigenvalues of $M$ are positive.
+\end{enumerate}
+\end{definition}
+
+For a symmetric matrix we pivot symmetrically: choosing the diagonal
+entry $m_{ii}$ as the next pivot means eliminating the variable $x_i$
+next, which reorders both the rows and the columns
+($M \leftarrow P M P^{\top}$). This keeps $M$ SPD.
+
+\begin{homework}
+Let $M$ be SPD. Show that every diagonal entry of $M$ is positive, and
+that this remains true under Gaussian elimination: after the first
+elimination step, the remaining $(n - 1) \times (n - 1)$ block (the matrix
+$M_1$ of Section~\ref{L13:sec:schur}) is again SPD. Conclude that, for every pivot
+order, Gaussian elimination on $M$ never meets a zero pivot.
+\end{homework}
+
+So for SPD matrices we may choose the pivot order freely. Our goal is to
+choose it so that the triangular factor $L$ has as few nonzero entries as
+possible, that is, to minimize $w(L)$. The pattern of nonzero entries is
+described by a graph.
+
+\begin{definition}\label{L13:def:graph}
+Let $M$ be a symmetric $n \times n$ matrix. The \emph{graph} of $M$ is
+$\operatorname{Graph}(M) = G = (V, E)$, where $V = \{v_1, \dots, v_n\}$
+and, for $i \neq j$, $(v_i, v_j) \in E$ if $M_{ij} \neq 0$.
+\end{definition}
+
+Since $M$ is symmetric, $G$ is undirected.
+
+\subsection{Schur complement}\label{L13:sec:schur}
+
+Let $M$ be symmetric with $m_{11} = a \neq 0$, and write
+\[
+  M = \begin{pmatrix} a & c^{\top} \\ c & C \end{pmatrix},
+  \qquad
+  L_1 = \begin{pmatrix} 1 & 0 \\ -c / a & I \end{pmatrix},
+\]
+where $c \in \R^{n-1}$ and $C$ is $(n-1) \times (n-1)$. The first
+elimination step gives
+\[
+  L_1 M = \left(\begin{array}{c|ccc}
+    a & * & \cdots & * \\ \hline
+    0 &   &        &   \\
+    \vdots & & M_1 & \\
+    0 &   &        &
+  \end{array}\right),
+  \qquad M_1 = C - \frac{1}{a}\, c\, c^{\top} .
+\]
+Multiplying on the right by $L_1^{\top}$ subtracts multiples of the first
+column from the other columns. This clears the first row and leaves the
+lower right block unchanged, because the first column of $L_1 M$ is zero
+below $a$:
+\[
+  L_1 M L_1^{\top} = \left(\begin{array}{c|ccc}
+    a & 0 & \cdots & 0 \\ \hline
+    0 &   &        &   \\
+    \vdots & & M_1 & \\
+    0 &   &        &
+  \end{array}\right).
+\]
+Since
+\[
+  (L_1 M L_1^{\top})^{\top} = (L_1^{\top})^{\top} M^{\top} L_1^{\top}
+  = L_1 M L_1^{\top} ,
+\]
+the matrix $L_1 M L_1^{\top}$ is symmetric, and therefore so is $M_1$.
+
+\begin{definition}\label{L13:def:schur}
+The matrix $M_1 = C - \frac{1}{a}\, c\, c^{\top}$ is the \emph{Schur
+complement} of the entry $a = m_{11}$ in $M$.
+\end{definition}
+
+We now describe $\operatorname{Graph}(M_1)$ in terms of
+$G = \operatorname{Graph}(M)$. Index the rows and columns of $M_1$ by
+$2, \dots, n$. For $2 \le j < k \le n$,
+\[
+  (M_1)_{jk} = m_{jk} - \frac{m_{j1}\, m_{1k}}{m_{11}} .
+\]
+Hence $(M_1)_{jk}$ can be nonzero only if $(v_j, v_k) \in E$, or if both
+$(v_j, v_1)$ and $(v_1, v_k)$ are edges.
+
+\begin{example}
+Suppose that $v_1$ is adjacent to exactly $v_3$, $v_5$ and $v_6$:
+\begin{center}
+\begin{tikzpicture}[every node/.style={inner sep=1pt}]
+  \node (v1) at (0,0) {$v_1$};
+  \node (v3) at (1.4,0) {$v_3$};
+  \node (v5) at (1.1,-0.9) {$v_5$};
+  \node (v6) at (0.45,-1.5) {$v_6$};
+  \draw (v1) -- (v3);
+  \draw (v1) -- (v5);
+  \draw (v1) -- (v6);
+  \draw[densely dotted] (v3) -- ++(0.6,0.25);
+  \draw[densely dotted] (v3) -- ++(0.6,-0.2);
+  \draw[densely dotted] (v5) -- ++(0.6,-0.2);
+  \draw[densely dotted] (v6) -- ++(0.15,-0.5);
+\end{tikzpicture}
+\end{center}
+The first row and column of $M$ have nonzero entries exactly in positions
+$1$, $3$, $5$ and $6$; the other entries of $M$ are arbitrary. The
+first pivot clears column~$1$ below the diagonal, and otherwise it
+changes only the entries of $L_1 M$ that lie in rows $3$, $5$, $6$ and
+columns $3$, $5$, $6$:
+\[
+  M = \begin{array}{@{}c@{}}
+  \begin{array}{cccccccc}
+    \scriptstyle 1 & \scriptstyle 2 & \scriptstyle 3 & \scriptstyle 4 &
+    \scriptstyle 5 & \scriptstyle 6 & & \phantom{\cdots}
+  \end{array} \\
+  \begin{pmatrix}
+    * & 0 & * & 0 & * & * & 0 & \cdots \\
+    0 &   &   &   &   &   &   &        \\
+    * &   &   &   &   &   &   &        \\
+    0 &   &   &   &   &   &   &        \\
+    * &   &   &   &   &   &   &        \\
+    * &   &   &   &   &   &   &        \\
+    0 &   &   &   &   &   &   &        \\
+    \vdots & & &  &   &   &   &
+  \end{pmatrix}
+  \end{array},
+  \qquad
+  L_1 M =
+  \begin{array}{r@{\;}l}
+    & \begin{array}{cccccc}
+        \scriptstyle 1 & \scriptstyle 2 & \scriptstyle 3 &
+        \scriptstyle 4 & \scriptstyle 5 & \scriptstyle 6
+      \end{array} \\
+    \begin{array}{r} \\ \\ \scriptstyle 3 \\ \\ \scriptstyle 5 \\ \scriptstyle 6 \end{array}
+    & \begin{pmatrix}
+        * & 0 & * & 0 & * & * \\
+        0 &   &   &   &   &   \\
+        0 &   & * &   & \boxed{*} & \boxed{*} \\
+        0 &   &   &   &   &   \\
+        0 &   & * &   & * & * \\
+        0 &   & * &   & * & *
+      \end{pmatrix}
+  \end{array}.
+\]
+The boxed entries may be nonzero even if $m_{35} = m_{36} = 0$; they are
+possibly new edges of $\operatorname{Graph}(M_1)$. The edge $(v_3, v_5)$
+comes from the edges $(v_3, v_1)$ and $(v_1, v_5)$, and the edge
+$(v_3, v_6)$ from $(v_3, v_1)$ and $(v_1, v_6)$.
+\end{example}
+
+\subsection{Graph theoretic view of pivoting}\label{L13:sec:graphview}
+
+The computation above says that a pivot acts on the graph as follows.
+
+\begin{definition}\label{L13:def:pivot}
+Let $G$ be a graph and $v_i$ a vertex of $G$. The operation
+$\operatorname{Pivot}(v_i)$ is:
+\begin{enumerate}
+  \item make a clique of the set $\operatorname{Neig}(v_i)$ of neighbors
+  of $v_i$, by adding every missing edge between two of them;
+  \item remove $v_i$ and its edges.
+\end{enumerate}
+$\operatorname{Fill}(v_i)$ denotes the set of new edges added in step~1.
+A \emph{pivot strategy} is a pivot order $v_1, \dots, v_n$ of the vertices:
+we apply $\operatorname{Pivot}(v_1)$ to $G$, then
+$\operatorname{Pivot}(v_2)$ to the result, and so on. We write
+$\hat{G}_i$ for the graph obtained after pivoting $v_1, \dots, v_i$
+($\hat{G}_0 = G$), and $d_i$ for the degree of $v_i$ in $\hat{G}_{i-1}$,
+its degree at pivot time. The \emph{fill} of the strategy is the set $F$
+of all edges added by its pivots, and $G + F$ is the \emph{filled graph}.
+The \emph{cost} of $\operatorname{Pivot}(v_i)$ is $O(d_i^2)$, since it
+updates the entries indexed by pairs of neighbors of $v_i$; in the
+estimates below we count it as $d_i^2 / 2$. The \emph{work} of a pivot
+strategy is the total cost of its pivots.
+\end{definition}
+
+\added{Adding edges to a graph can only enlarge the filled graph and
+increase the work. The number of fill edges itself can drop, because an
+added edge may be one that a pivot would otherwise have created.}
+
+\begin{lemma}\label{L13:lem:monotone}
+\added{Let $G \subseteq G'$ be graphs on the same vertex set, and fix a
+pivot order $v_1, \dots, v_n$. Then $\hat{G}_i \subseteq \hat{G}'_i$ for
+every $i$. Consequently $d_i \le d'_i$ for every $i$, the work for $G$ is at
+most the work for $G'$, and $G + F \subseteq G' + F'$.}
+\end{lemma}
+
+\begin{proof}
+\added{By induction on $i$, the case $i = 0$ being the hypothesis. If
+$\hat{G}_{i-1} \subseteq \hat{G}'_{i-1}$, then the neighbors of $v_i$ in
+$\hat{G}_{i-1}$ are neighbors of $v_i$ in $\hat{G}'_{i-1}$, so the clique
+added on them in $\hat{G}_{i-1}$ is contained in the clique added in
+$\hat{G}'_{i-1}$; deleting $v_i$ from both graphs preserves the inclusion.
+The filled graph $G + F$ is the union of the graphs
+$\hat{G}_0, \hat{G}_1, \dots$, so it is contained in $G' + F'$.}
+\end{proof}
+
+By the formula for $M_1$, if $M$ is SPD with graph $G$, then
+$\operatorname{Graph}(M_1)$ is a subgraph of the graph obtained from $G$
+by $\operatorname{Pivot}(v_1)$, and equality holds unless entries cancel
+exactly. Repeating this (with \cref{L13:lem:monotone} at each step), the
+nonzero entries that Gaussian elimination with pivot order
+$v_1, \dots, v_n$ creates lie in positions that are edges of $G + F$.
+\added{In particular, column $i$ of the factor has at most $d_i$ nonzero
+entries below the diagonal, and $\sum_i d_i = \abs{E} + \abs{F}$, since
+each edge of $G + F$ is counted once, at the pivot of its endpoint that
+comes first. So minimizing $w(L)$ amounts to minimizing the fill.}
+
+\begin{example}[balanced binary tree]\label{L13:ex:tree}
+Let $G$ be the balanced binary tree with levels $0$ (the root $r$) to
+$h$, so that $G$ has $n = 2^{h+1} - 1$ vertices, of which $(n + 1)/2$ are
+leaves. In the figures, $P(v)$ stands for $\operatorname{Pivot}(v)$.
+
+\emph{Pivot strategy 1: pivot from the root to the leaves}, level by
+level.
+\begin{center}
+\begin{tikzpicture}[scale=0.42, every node/.style={font=\footnotesize},
+  dot/.style={circle,fill,inner sep=0.9pt}]
+  \begin{scope}[shift={(0,0)}]
+    \node[dot] (r) at (3.5,3) {}; \node[above] at (r) {$r$};
+    \draw (r) -- (1.75,2) (r) -- (5.25,2);
+    \foreach \x in {1.75,5.25} {\draw (\x,2) -- (\x-0.875,1) (\x,2) -- (\x+0.875,1);}
+    \foreach \x in {0.875,2.625,4.375,6.125} {\draw (\x,1) -- (\x-0.45,0) (\x,1) -- (\x+0.45,0);}
+    \node at (8.0,2.8) {$P(r)$};
+  \end{scope}
+  \begin{scope}[shift={(9.2,0)}]
+    \draw (1.75,2) -- (5.25,2);
+    \node[above] at (1.75,2) {$v$};
+    \foreach \x in {1.75,5.25} {\draw (\x,2) -- (\x-0.875,1) (\x,2) -- (\x+0.875,1);}
+    \foreach \x in {0.875,2.625,4.375,6.125} {\draw (\x,1) -- (\x-0.45,0) (\x,1) -- (\x+0.45,0);}
+    \node at (7.6,2.8) {$P(v)$};
+  \end{scope}
+  \begin{scope}[shift={(18.4,0)}]
+    \node[above] at (5.25,2) {$w$};
+    \draw (0.875,1) -- (2.625,1);
+    \draw (0.875,1) -- (5.25,2) (2.625,1) -- (5.25,2);
+    \draw (5.25,2) -- (4.375,1) (5.25,2) -- (6.125,1);
+    \foreach \x in {0.875,2.625,4.375,6.125} {\draw (\x,1) -- (\x-0.45,0) (\x,1) -- (\x+0.45,0);}
+  \end{scope}
+  \begin{scope}[shift={(0,-4.2)}]
+    \node at (-0.6,2.3) {$P(w)$};
+    \foreach \a/\b in {0.875/2.625,2.625/4.375,4.375/6.125} {\draw (\a,1) -- (\b,1);}
+    \draw (0.875,1) to[bend left=50] (4.375,1);
+    \draw (2.625,1) to[bend left=50] (6.125,1);
+    \draw (0.875,1) to[bend left=60] (6.125,1);
+    \foreach \x in {0.875,2.625,4.375,6.125} {\draw (\x,1) -- (\x-0.45,0) (\x,1) -- (\x+0.45,0);}
+  \end{scope}
+  \begin{scope}[shift={(9.2,-4.2)}]
+    \draw[gray] (3.5,1.3) ellipse (3.4 and 0.75);
+    \node[gray] at (3.5,1.45) {$K_4$};
+    \foreach \x in {0.875,2.625,4.375,6.125} {\draw (\x,1) -- (\x-0.45,0) (\x,1) -- (\x+0.45,0);}
+  \end{scope}
+  \begin{scope}[shift={(18.4,-4.2)}]
+    \draw[gray] (3.5,0.8) ellipse (3.8 and 1.1);
+    \node[gray] at (3.5,1.35) {$K_8$};
+    \foreach \x in {0.425,1.325,2.175,3.075,3.925,4.825,5.675,6.575} {\node[dot] at (\x,0.4) {};}
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+As the panels show, when the vertices of levels $0, \dots, k - 1$ have
+been pivoted, the vertices of level $k$ form a clique, for every
+$1 \le k \le h$. \added{To see this, suppose that level $k$ is a clique
+$U$ and that the vertices below level $k$ still carry only their tree
+edges, and pivot the vertices $u_1, u_2, \dots$ of $U$ in turn. By
+induction on $j$, after $u_1, \dots, u_j$ are pivoted, the remaining
+vertices of $U$ together with the children of $u_1, \dots, u_j$ form a
+clique: the neighbors of $u_{j+1}$ are the members of this clique and its
+own two children, and pivoting $u_{j+1}$ joins all of them. When $U$ is
+used up, the clique is level $k + 1$.} In particular, after all internal
+vertices are pivoted, the $(n + 1)/2$ leaves form a clique
+$K_{(n+1)/2}$. No two leaves are adjacent in $G$, so
+\[
+  \abs{F} \ge \binom{(n+1)/2}{2} = \frac{n^2 - 1}{8} = \Omega(n^2) .
+\]
+The work to pivot the clique on the leaves alone is $\Omega(n^3)$: the
+$j$th leaf to be pivoted still has $(n + 1)/2 - j$ neighbors, so the
+work is at least
+$\sum_{d=0}^{(n-1)/2} d^2 / 2 = \Omega(n^3)$.
+
+\emph{Pivot strategy 2: pivot from the leaves to the root}, level by
+level, starting at level $h$. All pivots are on vertices of degree at most
+one: when a vertex is pivoted, its children have already been pivoted, so
+its only remaining neighbor is its parent (the root has none). A set of at
+most one vertex is already a clique. Hence
+\begin{enumerate}
+  \item there is no fill, and
+  \item each pivot costs $O(1)$, so the work is $O(n)$.
+\end{enumerate}
+\begin{center}
+\begin{tikzpicture}[scale=0.5, every node/.style={font=\footnotesize},
+  dot/.style={circle,fill,inner sep=1pt},
+  gone/.style={circle,draw,gray,inner sep=1pt}]
+  \coordinate (r) at (0,3);
+  \foreach \x in {-4,4} {\coordinate (a\x) at (\x,2);}
+  \foreach \x in {-6,-2,2,6} {\coordinate (b\x) at (\x,1);}
+  \foreach \x in {-7,-5,-3,-1,1,3,5,7} {\coordinate (c\x) at (\x,0);}
+  \draw (r) -- (a-4) (r) -- (a4);
+  \draw (a-4) -- (b-6) (a-4) -- (b-2) (a4) -- (b2) (a4) -- (b6);
+  \draw[gray, densely dashed] (b-6) -- (c-7) (b-6) -- (c-5);
+  \draw (b-2) -- (c-3) (b-2) -- (c-1) (b2) -- (c1) (b2) -- (c3)
+        (b6) -- (c5) (b6) -- (c7);
+  \foreach \p in {r,a-4,a4,b-6,b-2,b2,b6,c-3,c-1,c1,c3,c5,c7} {\node[dot] at (\p) {};}
+  \foreach \p in {c-7,c-5} {\node[gone] at (\p) {};
+    \draw[gray] (\p) ++(-0.3,-0.3) -- ++(0.6,0.6) (\p) ++(-0.3,0.3) -- ++(0.6,-0.6);}
+  \draw (c-3) circle (0.35); \draw (b-2) circle (0.35);
+  \node[below=4pt] at (c-3) {$v$};
+  \node[below=4pt] at (c-1) {$w$};
+\end{tikzpicture}
+\end{center}
+In the figure, the two crossed-out leaves have been pivoted. The leaf
+$v$ has degree one, its only neighbor being its parent, so pivoting it
+creates no fill; after $v$ and its sibling $w$ are pivoted, their parent
+is a leaf.
+\end{example}
+
+\subsection{Perfect elimination}\label{L13:sec:perfect}
+
+\begin{definition}\label{L13:def:peo}
+A \emph{perfect elimination order} of $G$ is a pivot order with
+\emph{no} fill, that is, with $F = \emptyset$.
+\end{definition}
+
+Trees have perfect elimination orders. Strategy~2 of
+\cref{L13:ex:tree} is one for the balanced binary tree; for an arbitrary
+tree, repeatedly pivot a vertex of degree at most one, which exists in
+every nonempty forest, and whose removal leaves a forest.
+
+\begin{definition}\label{L13:def:interval}
+A graph $G = (V, E)$ with $V = \{v_1, \dots, v_n\}$ is an \emph{interval
+graph} if there are closed intervals $I_1, \dots, I_n \subseteq \R$ such
+that
+\begin{enumerate}
+  \item vertex $v_i$ corresponds to the interval $I_i$, and
+  \item for $i \neq j$, $(v_i, v_j) \in E$ if and only if
+  $I_i \cap I_j \neq \emptyset$.
+\end{enumerate}
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+  \draw[|-|, line width=0.6pt] (0.8,0.75) -- (2.6,0.75);
+  \draw[|-|, line width=0.6pt] (2.75,0.6) -- (4.1,0.6);
+  \draw[|-|, line width=0.6pt] (4.5,0.6) -- (6.1,0.6);
+  \draw[|-|, line width=0.6pt] (0.0,0.45) -- (1.5,0.45);
+  \draw[|-|, line width=0.6pt] (1.0,0.25) -- (3.0,0.25);
+  \draw[|-|, line width=0.6pt] (3.5,0.25) -- (5.0,0.25);
+  \draw (-0.1,0) -- (7.2,0);
+\end{tikzpicture}
+\end{center}
+
+\begin{proposition}\label{L13:fact:interval}
+Every interval graph has a perfect elimination order: pivot the vertices
+in order of increasing right endpoints of their intervals.
+\end{proposition}
+
+\begin{proof}
+Let $I = [l, r]$ be the interval with the leftmost right endpoint. Then
+$\operatorname{Neig}(I)$ is a clique. \added{Indeed, every neighbor
+$J = [l_J, r_J]$ of $I$ meets $I$, so $l_J \le r$, and $r \le r_J$ by the
+choice of $I$; hence every neighbor of $I$ contains the point $r$, and any
+two of them intersect.} So pivoting $I$ creates no fill, and the remaining
+graph is the interval graph of the remaining intervals. By induction on
+the number of intervals, the stated order has no fill.
+\end{proof}
+
+\subsection{Chordal graphs}\label{L13:sec:chordal}
+
+A \emph{chord} of a cycle is an edge that joins two vertices of the cycle
+that are not consecutive on it.
+
+\begin{definition}\label{L13:def:chordal}
+A graph $G$ is \emph{chordal} if every cycle \added{of length at least $4$}
+in $G$ has a chord.
+\end{definition}
+
+\begin{theorem}\label{L13:thm:chordal}
+Let $G$ be a graph, and let $F$ be the fill of Gaussian elimination on
+$G$ with some pivot order. Then $G + F$ is chordal.
+\end{theorem}
+
+\begin{proof}
+\added{Each edge of $G + F$ is an edge of $G$ or is created by a pivot
+made while both of its endpoints are unpivoted; in both cases it is
+present in the current graph until one of its endpoints is pivoted. Let $C$ be a cycle
+of length at least $4$ in $G + F$, and let $v$ be the vertex of $C$ that
+is pivoted first. When $v$ is pivoted, no other vertex of $C$ has been
+pivoted, so the two neighbors $u$ and $u'$ of $v$ on $C$ are neighbors of
+$v$ in the current graph. Pivoting $v$ makes $u$ and $u'$ adjacent, so
+$(u, u')$ is an edge of $G + F$. Since $C$ has length at least $4$, the
+vertices $u$ and $u'$ are not consecutive on $C$, so $(u, u')$ is a chord
+of $C$.}
+\end{proof}
+
+\begin{definition}\label{L13:def:completion}
+A graph $H \supseteq G$ on the same vertex set as $G$ is a \emph{chordal
+completion} of $G$ if $H$ is chordal.
+\end{definition}
+
+By \cref{L13:thm:chordal}, every pivot strategy produces a chordal
+completion $G + F$ of $G$, which has $\abs{F}$ more edges than $G$. Thus
+an optimal pivot strategy amounts to finding a minimum chordal completion.
+\added{For the converse direction we use a fact that we do not prove:
+every chordal graph has a perfect elimination
+order~\cite{fulkerson1965incidence,rose1970triangulated}. If $H$ is a chordal
+completion of $G$ and we pivot $G$ in a perfect elimination order of $H$,
+then by \cref{L13:lem:monotone} every fill edge of $G$ is an edge of $H$.
+Hence the minimum fill over all pivot strategies equals the minimum of
+$\abs{E(H)} - \abs{E(G)}$ over all chordal completions $H$ of $G$.}
+
+\subsection{Pivot strategies for the square mesh}\label{L13:sec:mesh}
+
+For an integer $s \ge 1$, the \emph{$s \times s$ square mesh}
+$\mathrm{Mesh}_s$ is the graph with vertex set $\{0, 1, \dots, s\}^2$ in
+which two vertices are adjacent when they agree in one coordinate and
+differ by $1$ in the other. We write $n = s^2$, so the mesh has
+$\sqrt{n}$ edges on each side and $(\sqrt{n} + 1)^2 = \Theta(n)$ vertices.
+For $0 \le x \le s$, the \emph{column} $C_x$ is the set of vertices
+$(x, y)$ with $0 \le y \le s$.
+\begin{center}
+\begin{tikzpicture}[scale=0.45]
+  \draw (0,0) grid (5,5);
+  \node[above] at (2.5,5) {$\sqrt{n}$};
+  \node[right] at (5,2.5) {$\sqrt{n}$};
+\end{tikzpicture}
+\end{center}
+
+Our input is a system $Ax = b$ with $A$ SPD and
+$\operatorname{Graph}(A) = \mathrm{Mesh}_s$. We want to show that the
+best pivot strategies for the mesh satisfy
+\begin{align*}
+  \operatorname{Fill}(\mathrm{Mesh}) &= \Theta(n \log n), \\
+  \operatorname{Work}(\mathrm{Mesh}) &= \Theta(n^{3/2}).
+\end{align*}
+We prove the upper bounds, by nested dissection
+(\cref{L13:thm:nd}). We do not prove the lower bounds, which say that
+every pivot strategy for the mesh has fill $\Omega(n \log n)$ and work
+$\Omega(n^{3/2})$~\cite{hoffman1973complexity}.
+
+A first try is to pivot one column at a time: the columns
+$C_0, C_1, \dots, C_s$ in turn, each from $y = 0$ up to $y = s$. After the
+first column, the second column has become a clique $K_{\sqrt{n}+1}$:
+\begin{center}
+\begin{tikzpicture}[scale=0.45]
+  \draw (1,0) grid (5,5);
+  \draw (0.35,2.5) ellipse (1.25 and 2.7);
+  \node[font=\small, left] at (-0.9,2.5) {$K_{\sqrt{n}+1}$};
+\end{tikzpicture}
+\end{center}
+In fact each column will be a clique.
+
+\begin{claim}\label{L13:claim:columns}
+In the column-by-column order, for every $1 \le x \le s$, the vertices of
+$C_x$ form a clique when the pivoting of $C_x$ begins. Moreover, for
+$1 \le x \le s - 1$, every vertex of $C_x$ has degree exactly $s + 1$ at
+pivot time.
+\end{claim}
+
+\begin{proof}
+\added{We show by induction on $x$ that when the pivoting of $C_x$ begins,
+the current graph is the mesh restricted to $C_x \cup \dots \cup C_s$,
+together with a clique on $C_x$ if $x \ge 1$. This holds for $x = 0$.
+Suppose it holds for some $x \le s - 1$. Set
+$A_y = \{(x, y), \dots, (x, s)\} \cup \{(x + 1, 0), \dots, (x + 1, y - 1)\}$
+if $x \ge 1$, and $A_y = \{(0, y)\} \cup \{(1, 0), \dots, (1, y - 1)\}$ if
+$x = 0$. We claim that when $(x, y)$ is pivoted, $A_y$ is a clique and the
+other edges are mesh edges. This holds for $y = 0$. The neighbors of
+$(x, y)$ are then the other members of $A_y$, the vertex $(x + 1, y)$, and,
+if $x = 0$, the vertex $(0, y + 1)$. Pivoting $(x, y)$ joins all of them,
+which makes $A_{y+1}$ a clique. After $(x, s)$ is pivoted, the clique is
+$A_{s+1} = C_{x+1}$, and the other edges are the mesh edges of
+$C_{x+1} \cup \dots \cup C_s$. For $x \ge 1$, the vertex $(x, y)$ has
+$\abs{A_y} - 1 + 1 = s + 1$ neighbors at pivot time.}
+\end{proof}
+
+So each column $C_x$ with $1 \le x \le s$ becomes a clique on $s + 1$
+vertices, of which only $s$ pairs are mesh edges. Hence
+\[
+  \abs{F} \ge s \Bigl( \binom{s + 1}{2} - s \Bigr) = \frac{s^2 (s - 1)}{2}
+  = \Omega(n^{3/2}) ,
+\]
+and the $(s - 1)(s + 1)$ pivots in the columns $C_1, \dots, C_{s-1}$ each
+cost $(s + 1)^2 / 2$, so the work is at least
+$(s - 1)(s + 1)^3 / 2 = \Omega(n^2)$.
+
+\subsection{Nested dissection}\label{L13:sec:nd}
+
+Nested dissection does much better. For our mesh with $s$ even, let $S$ be
+the cross formed by the middle row and the middle column, without the
+boundary of the mesh. The cross cuts the mesh into four quadrants
+$Q_1, \dots, Q_4$, squares of side $s/2$:
+\begin{center}
+\begin{tikzpicture}[scale=0.5, dot/.style={circle,fill,inner sep=0.8pt}]
+  \draw (0,0) rectangle (5,4);
+  \draw[gray, rounded corners=6pt] (2.2,-0.05) -- (2.2,1.75) -- (0.15,1.75)
+    -- (0.15,2.25) -- (2.2,2.25) -- (2.2,3.95) -- (2.8,3.95) -- (2.8,2.25)
+    -- (4.85,2.25) -- (4.85,1.75) -- (2.8,1.75) -- (2.8,-0.05) -- cycle;
+  \foreach \y in {0.4,0.9,1.4,2.6,3.1,3.6} {\node[dot] at (2.5,\y) {};}
+  \foreach \x in {0.5,1.1,1.7,2.5,3.3,3.9,4.5} {\node[dot] at (\x,2) {};}
+  \node at (1.1,3.2) {$Q_1$};
+  \node at (3.9,3.2) {$Q_2$};
+  \node at (1.1,0.8) {$Q_3$};
+  \node at (3.9,0.8) {$Q_4$};
+  \draw[->] (6.0,2.5) node[right] {$S$} to[bend right=20] (4.9,2.1);
+\end{tikzpicture}
+\end{center}
+Nested dissection (ND) pivots the vertices inside each quadrant
+recursively by nested dissection, and pivots the separator $S$ last:
+\[
+  \operatorname{Pivot}(\mathrm{Mesh}) = \bigl(\operatorname{Pivot}(Q_1),
+  \operatorname{Pivot}(Q_2), \operatorname{Pivot}(Q_3),
+  \operatorname{Pivot}(Q_4), S\bigr).
+\]
+Here $\operatorname{Pivot}(Q_j)$ pivots only the vertices inside the
+square $Q_j$, not those on its boundary; the vertices on the boundary of
+the mesh are pivoted at the very end. We obtain nested crosses, and we
+pivot the small ones first.
+\begin{center}
+\begin{tikzpicture}[scale=0.5]
+  \draw (0,0) rectangle (8,8);
+  \draw[gray] (4,0) -- (4,8) (0,4) -- (8,4);
+  \foreach \X in {0,4} \foreach \Y in {0,4} {
+    \draw[gray] (\X+2,\Y+0.15) -- (\X+2,\Y+3.85) (\X+0.15,\Y+2) -- (\X+3.85,\Y+2);
+    \foreach \x in {0,2} \foreach \y in {0,2} {
+      \draw[gray] (\X+\x+1,\Y+\y+0.5) -- (\X+\x+1,\Y+\y+1.5)
+                  (\X+\x+0.5,\Y+\y+1) -- (\X+\x+1.5,\Y+\y+1);
+    }
+  }
+\end{tikzpicture}
+\end{center}
+
+Concretely, let $s = 2^l$. Nested dissection proceeds in \emph{rounds}
+$K = 1, 2, 4, \dots, 2^{l-1}$. In round $K$, the mesh is divided into
+$(s / 2K)^2 = n / 4K^2$ blocks of size $2K \times 2K$ (with corners at the
+points whose coordinates are multiples of $2K$), and the \emph{cross} of
+each block is pivoted: the vertices of its middle row and middle column
+that are not on the boundary of the block. The cross consists of the
+\emph{horizontal part}, the $2K - 2$ vertices of the middle row other than
+the center, which form a left arm and a right arm, and the \emph{vertical
+part}, the $2K - 1$ vertices of the middle column. Within a round, we
+first pivot all horizontal parts and then all vertical parts. After the
+last round, we pivot the $4s$ vertices on the boundary of the mesh.
+\added{This is the recursive order above with the quadrants handled side
+by side rather than one after another. No edge joins vertices of two
+different quadrants until the separator between them is pivoted, so
+pivots in different quadrants do not affect each other, and the
+rearrangement changes neither the fill nor the work.}
+
+Our goal is to bound the fill and the work of nested dissection.
+
+\begin{theorem}\label{L13:thm:nd}
+Let $s = 2^l$ and $n = s^2$. Nested dissection on $\mathrm{Mesh}_s$ has
+fill at most $\frac{17}{4}\, n \log_2 n + \added{10 n}$ and work
+$O(n^{3/2})$.
+\end{theorem}
+
+The proof, in Section~\ref{L13:sec:ndfill}, counts fill by following the faces of
+the planar drawing of the mesh.
+
+\subsection{A view of fill for planar graphs}\label{L13:sec:planarfill}
+
+Let $G$ be a triangulated planar graph: $G$ is drawn in the plane without
+crossings, and every face, including the outer one, is bounded by three
+edges. For a face $f$ of a drawing, $V(f)$ denotes the set of vertices on
+the boundary of $f$. Let $v_1, \dots, v_n$ be a pivot strategy, and let
+\[
+  G_i \coloneqq G \setminus \{v_1, \dots, \added{v_i}\}
+\]
+be the drawing with $v_1, \dots, v_i$ and their edges deleted
+($G_0 = G$). Removing $v_i$ from $G_{i-1}$ merges $v_i$, its edges and the
+faces around $v_i$ into one new face $F$ of $G_i$, and
+$V(F) = \bigcup_{f} V(f) \setminus \{v_i\}$, the union over the faces $f$
+of $G_{i-1}$ whose boundary contains $v_i$.
+
+\begin{lemma}\label{L13:lem:faceview}
+For every $i$, two vertices of $G_i$ are adjacent in $\hat{G}_i$ if and
+only if they lie on a common face of $G_i$. Equivalently,
+$\operatorname{Pivot}(v_i)$ acts as follows, given $G_{i-1}$:
+\begin{enumerate}
+  \item remove $v_i$ from $G_{i-1}$, forming a new face $F$;
+  \item form a clique out of the vertices on $F$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\added{By induction on $i$. For $i = 0$, every edge of $G$ lies on the
+boundary of some face, and the three vertices of a face are pairwise
+adjacent. Suppose the statement holds for $i - 1$. Then the neighbors of
+$v_i$ in $\hat{G}_{i-1}$ are the vertices other than $v_i$ on the faces of
+$G_{i-1}$ at $v_i$, that is, the vertices of the new face $F$. So
+$\operatorname{Pivot}(v_i)$ makes $V(F)$ a clique and deletes $v_i$. The faces
+of $G_i$ are $F$ and the faces of $G_{i-1}$ that do not contain $v_i$. Two
+vertices of $G_i$ are adjacent in $\hat{G}_i$ if and only if they were
+adjacent in $\hat{G}_{i-1}$ or both lie on $F$. By the induction
+hypothesis, the first case means that they share a face $f$ of $G_{i-1}$;
+if $f$ contains $v_i$, both vertices lie on $F$, and otherwise $f$ is a
+face of $G_i$. So they are adjacent in $\hat{G}_i$ if and only if they
+share a face of $G_i$.}
+\end{proof}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9, dot/.style={circle,fill,inner sep=1.1pt},
+  filledge/.style={gray,line width=0.6pt}]
+  \foreach \s/\stage in {0/0,3.6/1,7.2/2} {
+    \begin{scope}[shift={(\s,0)}]
+      \coordinate (a) at (0.35,2.3);
+      \coordinate (b) at (1.25,2.3);
+      \coordinate (c) at (1.6,1.3);
+      \coordinate (d) at (1.55,0.2);
+      \coordinate (e) at (0.15,0.1);
+      \coordinate (f) at (0,1.35);
+      \coordinate (v) at (0.95,1.65);
+      \coordinate (w) at (1.0,0.95);
+      \draw (a) -- (b) -- (c) -- (d) -- (e) -- (f) -- (a);
+      \ifnum\stage=0
+        \draw (a) -- (v) -- (b) (v) -- (f) (v) -- (c) (v) -- (w);
+      \fi
+      \ifnum\stage<2
+        \draw (w) -- (f) (w) -- (c) (w) -- (d) (w) -- (e);
+        \node[dot] at (w) {};
+      \fi
+      \ifnum\stage=1
+        \draw[filledge] (a) -- (c) (a) -- (w) (b) -- (f) (b) -- (w) (f) -- (c);
+      \fi
+      \ifnum\stage=2
+        \draw[filledge] (a) -- (c) (a) -- (d) (a) -- (e)
+                    (b) -- (f) (b) -- (d) (b) -- (e)
+                    (f) -- (c) (f) -- (d) (c) -- (e);
+      \fi
+      \foreach \p in {a,b,c,d,e,f} {\node[dot] at (\p) {};}
+    \end{scope}
+  }
+  \node[dot] at (0.95,1.65) {};
+  \node[gray] at (0.9,2.06) {$v$};
+  \node[gray] at (0.97,0.6) {$w$};
+  \node[gray] at (4.57,0.6) {$w$};
+  \node[gray] at (2.4,2.2) {$P(v)$};
+  \node[gray] at (6.0,2.2) {$P(w)$};
+\end{tikzpicture}
+\end{center}
+In the figure, pivoting $v$ merges the five triangles at $v$ into one
+face, whose six vertices become a clique (the gray edges); pivoting $w$
+then merges this face with the triangles at $w$.
+
+\begin{remark}\label{L13:rem:faceview}
+\added{The proof uses only that the vertices of every face of the drawing
+of $G$ are pairwise adjacent. So for any graph $G$ drawn in the plane
+without crossings, \cref{L13:lem:faceview} holds for the graph $G^{\triangle}$
+obtained from $G$ by joining every two vertices that lie on a common
+face (pivoted in the same order, with $G_i$ still the drawing of $G$ with
+$v_1, \dots, v_i$ deleted), although $G^{\triangle}$ itself need not be
+planar.}
+\end{remark}
+
+\subsection{Fill and work for nested dissection}\label{L13:sec:ndfill}
+
+\subsubsection{Pivoting out crosses for the square mesh}
+
+The rounds of nested dissection pivot out crosses of growing size:
+\begin{center}
+\begin{tikzpicture}[scale=0.42, dot/.style={circle,fill,inner sep=0.6pt},
+  cross/.style={gray!55,line width=3.6pt,line cap=round},
+  every node/.style={font=\scriptsize}]
+  \begin{scope}
+    \foreach \c in {(1,7),(3,7),(5,7),(7,7),(1,5),(3,5),(5,5),(1,3),(1,1)} {
+      \draw[cross] \c ++(-0.75,0) -- ++(1.5,0);
+      \draw[cross] \c ++(0,-0.75) -- ++(0,1.5);
+    }
+    \draw (0,0) grid (8,8);
+    \foreach \x in {0,...,8} \foreach \y in {0,...,8} {\node[dot] at (\x,\y) {};}
+    \node[below] at (4,-0.3) {Pivot 1 by 1 crosses};
+  \end{scope}
+  \begin{scope}[shift={(10.5,0)}]
+    \foreach \c in {(2,2),(2,6),(6,2),(6,6)} {
+      \draw[cross] \c ++(-1.75,0) -- ++(3.5,0);
+      \draw[cross] \c ++(0,-1.75) -- ++(0,3.5);
+    }
+    \draw (0,0) grid (8,8);
+    \foreach \x in {0,2,...,8} \foreach \y in {0,...,8} {\node[dot] at (\x,\y) {};}
+    \foreach \y in {0,2,...,8} \foreach \x in {1,3,...,7} {\node[dot] at (\x,\y) {};}
+    \node[below] at (4,-0.3) {Pivot 2 by 2 crosses};
+  \end{scope}
+  \begin{scope}[shift={(21,0)}]
+    \draw[cross] (0.25,4) -- (7.75,4);
+    \draw[cross] (4,0.25) -- (4,7.75);
+    \draw (0,0) rectangle (8,8);
+    \draw (4,0) -- (4,8) (0,4) -- (8,4);
+    \foreach \t in {0,...,8} {
+      \node[dot] at (\t,0) {}; \node[dot] at (\t,8) {};
+      \node[dot] at (0,\t) {}; \node[dot] at (8,\t) {};
+      \node[dot] at (\t,4) {}; \node[dot] at (4,\t) {};
+    }
+    \node[below] at (4,-0.3) {Pivot 4 by 4 crosses};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+The panels show $\mathrm{Mesh}_8$, with some of the crosses of the
+current round shaded; in each panel, the dots are the vertices not yet
+pivoted when the round begins. \added{In general, for $0 < z < s$ let
+$\nu(z)$ be the largest power of $2$ that divides $z$. A vertex $(x, y)$
+with $0 < x, y < s$ is pivoted in round $K = \max\{\nu(x), \nu(y)\}$: in
+the vertical part of a cross if $\nu(x) = K$, and in a horizontal arm
+otherwise. Hence, when round $K$ begins, the vertices not yet pivoted are
+exactly those with $x$ or $y$ a multiple of $K$.} So the drawing $G_i$
+at that moment is a grid of $K \times K$ squares, and the interior of
+each square is a face with $4K$ boundary vertices.
+
+\subsubsection{Removing crosses of size \texorpdfstring{$2K \times 2K$}{2K x 2K}}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.55,
+  cross/.style={gray!55,line width=5pt,line cap=round}]
+  \draw[cross] (0.2,2) -- (3.8,2);
+  \draw[cross] (2,0.2) -- (2,3.8);
+  \draw (0,0) rectangle (4,4);
+  \draw[densely dashed] (0.25,2) -- (3.75,2) (2,0.25) -- (2,3.75);
+  \foreach \t in {1,3} {
+    \node[above] at (\t,4) {$K$}; \node[below] at (\t,0) {$K$};
+    \node[left] at (0,\t) {$K$}; \node[right] at (4,\t) {$K$};
+  }
+  \draw[<-] (4.15,3.6) to[bend left=20] (5.3,4.2) node[right] {edges};
+\end{tikzpicture}
+\end{center}
+
+\begin{proof}[Proof of \cref{L13:thm:nd}]
+\added{The mesh is not triangulated, so we first add edges. Let $G'$ be
+the graph $\mathrm{Mesh}_s^{\triangle}$ of \cref{L13:rem:faceview}: the
+mesh with both diagonals added in every unit square, and with the $4s$
+vertices on the boundary of the mesh (the vertices of the outer face)
+joined into a clique. We bound the fill and the work of nested dissection
+on $G'$, using \cref{L13:lem:faceview} through \cref{L13:rem:faceview},
+and then return to the mesh.} Recall that $\mathrm{Mesh}_s$ is
+$\sqrt{n} \times \sqrt{n}$ edges, with $\sqrt{n} = s = 2^l$. Each cross is
+pivoted out in two steps:
+\begin{enumerate}
+  \item pivot out the horizontal part;
+  \item pivot out the vertical part.
+\end{enumerate}
+
+\paragraph{Fill in round $K$.} We start with the fill for crosses of size
+$2K \times 2K$. The number of crosses is
+\[
+  \Bigl(\frac{\sqrt{n}}{2K}\Bigr)^2 = \frac{n}{4K^2} .
+\]
+Initially, by the paragraph above, the faces inside a block are four
+$K \times K$ squares, each with $4K$ vertices. Suppose first that
+$K \ge 2$.
+\begin{enumerate}
+  \item[H)] The first pivot $v$ of the left arm of a block lies on exactly
+  two faces, the two left squares of the block, which share the $K + 1$
+  vertices of the left arm and its endpoints. Pivoting $v$ forms a new
+  face from these two old faces. Any two vertices of one square are
+  already adjacent, so the new edges join one of the $3K - 1$ vertices of
+  the upper square that are not on the shared side to one of the $3K - 1$
+  such vertices of the lower square: at most $(3K)^2$ new fill. The
+  remaining pivots of the arm lie only on the merged face, which is
+  already a clique, so they have no fill. The same holds for the right
+  arm, and there are $2 \cdot n / 4K^2 = n / 2K^2$ arms. Thus
+  \[
+    \operatorname{Fill}_H \le \Bigl(\frac{n}{2K^2}\Bigr)(3K)^2 = \frac{9}{2}\, n .
+  \]
+  \item[V)] After the horizontal parts are pivoted, the faces inside a
+  block are its left and right halves, two $K \times 2K$ rectangles with
+  $6K$ vertices each, which share the $2K + 1$ vertices of the middle
+  column. The first vertical pivot merges them and creates at most
+  $(4K - 1)^2 \le (4K)^2$ fill edges, each joining a vertex of the left
+  half to a vertex of the right half. The rest have no fill. Thus
+  \[
+    \operatorname{Fill}_V \le \Bigl(\frac{n}{4K^2}\Bigr)(4K)^2 = 4n .
+  \]
+\end{enumerate}
+\added{For $K = 1$ the arms are empty, and the vertical part is the
+center of the block alone. It lies on the four unit squares of its block,
+which contain $8$ further vertices; $12$ of the $\binom{8}{2} = 28$ pairs
+of them lie in a common square and are already adjacent, so the pivot
+creates at most $16 = (4K)^2$ fill edges, and again
+$\operatorname{Fill}_H + \operatorname{Fill}_V \le 4n$.}
+
+Thus the fill per round is at most $\frac{17}{2}\, n$. The number of
+rounds is $l = \log_2 \sqrt{n}$. \added{When the boundary of the mesh is
+pivoted at the end, the whole interior of the mesh has been merged into
+one face, so the $4s$ boundary vertices already form a clique, and they
+create no fill.} Hence the total fill of nested dissection on $G'$ is at
+most
+\[
+  \frac{17}{2}\, n \log_2 \sqrt{n} = \frac{17}{4}\, n \log_2 n .
+\]
+
+\paragraph{Work in round $K$.} By \cref{L13:lem:faceview}, the degree of a
+vertex at pivot time is the number of other vertices on the new face it
+forms. A horizontal pivot forms a face inside two $K \times K$ squares,
+with at most $4K + 4K - (K + 1) < 7K$ vertices, and a vertical pivot forms
+a face inside one block, with at most $6K + 6K - (2K + 1) < 10K$
+vertices. Each cross has fewer than $2K$ horizontal and fewer than $2K$
+vertical pivots. Counting
+$(\#\text{crosses})(\#\text{pivots}) \frac{(\text{face size})^2}{2}$,
+the horizontal pivots of round $K$ cost at most
+\[
+  \Bigl(\frac{n}{4K^2}\Bigr)(2K)\Bigl(\frac{(7K)^2}{2}\Bigr)
+  = \frac{49}{4}\, n \cdot K ,
+\]
+and the vertical pivots cost at most
+\[
+  \Bigl(\frac{n}{4K^2}\Bigr)(2K)\Bigl(\frac{(10K)^2}{2}\Bigr)
+  = 25\, n \cdot K .
+\]
+(For $K = 1$, each center has degree $8 < 10K$ at pivot time, so the
+bound holds as well.) With $K = 2^i$ for $0 \le i \le l - 1$, the total
+work of the rounds is at most
+\[
+  \sum_{\added{i=0}}^{\added{l - 1}} \frac{149}{4}\, n\, 2^i < \frac{149}{4}\, n\, 2^l
+  = \frac{149}{4}\, n^{3/2} .
+\]
+\added{The $4s$ boundary pivots at the end have degree less than $4s$,
+so they cost less than $(4s)^3 / 6 = \frac{32}{3}\, n^{3/2}$ in total.}
+So the work of nested dissection on $G'$ is less than $49\, n^{3/2}$.
+
+\paragraph{Back to the mesh.} \added{Since $\mathrm{Mesh}_s \subseteq G'$
+on the same vertex set, \cref{L13:lem:monotone} shows that the work on the
+mesh is at most the work on $G'$, which is $O(n^{3/2})$, and that the
+filled graph of the mesh is contained in that of $G'$. Hence the fill of
+the mesh is at most the fill of $G'$ plus the number of edges of $G'$ that
+are not mesh edges. These are the $2s^2 = 2n$ diagonals and fewer than
+$(4s)^2 / 2 = 8n$ edges among the boundary vertices, so the fill of the
+mesh is at most $\frac{17}{4}\, n \log_2 n + 10 n$.}
+\end{proof}
+
+\subsection{Block Gaussian elimination}\label{L13:sec:block}
+
+Pivots can also be done a block at a time. For a symmetric matrix with
+blocks $A$, $B$, $C$, where $A$ is invertible,
+\[
+  \begin{pmatrix} I & 0 \\ -BA^{-1} & I \end{pmatrix}
+  \begin{pmatrix} A & B^{\top} \\ B & C \end{pmatrix}
+  =
+  \begin{pmatrix} A & B^{\top} \\ 0 & C - BA^{-1}B^{\top} \end{pmatrix}.
+\]
+The \emph{Schur complement} of $A$ is $D = C - BA^{-1}B^{\top}$; for
+$A = (a)$ of size $1 \times 1$, it is the Schur complement of
+\cref{L13:def:schur}.
+
+We use this to pivot out a whole cross at once. In round $K$ of nested
+dissection, let $A$ be the block of the current matrix indexed by the
+vertices of one cross, and $B$ the block whose rows are indexed by the
+other vertices and whose columns are indexed by the cross.
+\begin{center}
+\begin{tikzpicture}[scale=0.45, dot/.style={circle,draw,inner sep=0.9pt},
+  cross/.style={gray!55,line width=5pt,line cap=round}]
+  \draw[cross] (0.3,2) -- (3.7,2);
+  \draw[cross] (2,0.3) -- (2,3.7);
+  \draw (0,0) rectangle (4,4);
+  \foreach \x in {0.5,1.1,2.0,2.9,3.5} {\node[dot] at (\x,2) {};}
+  \foreach \y in {0.6,1.3,2.8,3.4} {\node[dot] at (2,\y) {};}
+\end{tikzpicture}
+\end{center}
+Here $A$ is at most $4K \times 4K$, and $B$ has at most $8K$ nonzero rows:
+by \cref{L13:lem:faceview}, the cross vertices are adjacent only to each
+other and to the $8K$ vertices on the boundary of their block. So
+pivoting out the cross replaces the $8K \times 8K$ block of $C$ indexed by
+these boundary vertices with the corresponding block of
+$D = C - BA^{-1}B^{\top}$. We assume a parallel dense solver that
+uses $O(n^{\alpha})$ work and $O(\log n)$ time on $n \times n$ matrices.
+\added{For the work alone,} known algorithms give
+$\alpha = 2.37\ldots$
+
+\begin{algorithm}\label{L13:alg:block}
+The cost of pivoting out one cross is:
+\begin{center}
+\begin{tabular}{l|l|l}
+  & work & time \\ \hline
+  1) compute $A^{-1}$ & $O(K^{\alpha})$ & $O(\log K)$ \\
+  2) $BA^{-1}$ & $O(K^{\alpha})$ & $O(\log K)$ \\
+  3) $(BA^{-1})B^{\top}$ & $O(K^{\alpha})$ & $O(\log K)$ \\ \hline
+  & $O(K^{\alpha})$ & $O(\log K)$ \quad per cross
+\end{tabular}
+\end{center}
+\end{algorithm}
+
+The work per level (round) is therefore at most
+\[
+  \Bigl(\frac{n}{4K^2}\Bigr) c K^{\alpha} \le c K^{\alpha - 2} n
+\]
+for a constant $c$. With $K = 2^i$ for $0 \le i \le l - 1$ and
+$\alpha > 2$, the geometric sum gives
+\[
+  \text{Total work} \le c n \sum_{\added{i=0}}^{\added{l - 1}} (2^i)^{\alpha - 2}
+  \le \added{\frac{c}{2^{\alpha - 2} - 1}}\, n (\sqrt{n})^{\alpha - 2}
+  = \added{c'}\, n^{\alpha/2} ,
+\]
+where $c' = c / (2^{\alpha - 2} - 1)$. \added{The final dense block on the
+$4s$ boundary vertices costs $O(s^{\alpha}) = O(n^{\alpha/2})$ more.} For
+$\alpha = 2.37\ldots$, this is about $n^{1.19}$, compared with the
+$O(n^{3/2})$ of \cref{L13:thm:nd}.

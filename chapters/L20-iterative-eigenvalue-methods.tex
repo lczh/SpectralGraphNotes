@@ -1,0 +1,386 @@
+\section{Eigenvalues and Eigenvectors by Iterative Methods (Power and Inverse Iteration)}\label{ch:L20}
+\chaptersource{Lecture of March 20, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+Spectral methods often need an eigenvector rather than the solution of a
+linear system, for example the Fiedler vector, an eigenvector of
+$\lambda_2$ of a Laplacian. This lecture
+analyzes the two simplest iterative methods for computing one eigenvalue
+and eigenvector. Power iteration repeatedly multiplies a random unit vector
+by $A$; its error decays like $(\lambda_2/\lambda_1)^{2k}$, which is too
+slow for the Fiedler vector of a path. Inverse iteration solves a linear
+system in each step instead, which is worthwhile when a fast solver is
+available (\cref{ch:L17,ch:L18}); it approximates the smallest nonzero
+eigenvalue $\mu_2$ within a factor $1 + \varepsilon$ after
+$O(\varepsilon^{-1} \log(n/\varepsilon))$ iterations, with probability
+greater than $1/2$. Both analyses use a fact about the first coordinate of
+a random unit vector. We end by showing that computing eigenvalues is at
+least as hard as finding the roots of polynomials.
+
+\subsection{Iterative methods for eigenvalues}\label{L20:sec:power}
+
+In this subsection and the next, $A$ is a real symmetric positive
+semidefinite (SPSD) $n \times n$ matrix. Suppose that we want its largest
+eigenvalue and a corresponding eigenvector. The simplest method is
+powering.
+
+\begin{algorithm}[Power iteration]\label{L20:alg:pi}
+Input: an SPSD matrix $A$.
+
+Initialization: choose $v^{(0)}$ uniformly at random on the unit sphere
+$S^{n-1} = \{ v \in \R^n : \norm{v} = 1 \}$.
+
+For $k = 1, 2, \dots$:
+\begin{enumerate}
+  \item $w = A v^{(k-1)}$ (a sparse matrix-vector product);
+  \item $v^{(k)} = w / \norm{w}$ (normalization);
+  \item $\lambda^{(k)} = v^{(k)\top} A v^{(k)}$ (the Rayleigh quotient of
+  $v^{(k)}$).
+\end{enumerate}
+\end{algorithm}
+
+\subsection{Analysis}\label{L20:sec:analysis}
+
+\subsubsection{Initialization}\label{L20:sec:init}
+
+Power iteration amplifies the component of $v^{(0)}$ along the top
+eigenvector, so we first ask how large this component is for a random
+start. By rotation invariance, it is distributed like the first coordinate
+$a_1$ of a uniformly random point $v = (a_1, \dots, a_n)$ of $S^{n-1}$.
+Since $a_1^2 + \dots + a_n^2 = 1$ and the $a_i^2$ have the same
+distribution by symmetry, $\E[a_1^2] = 1/n$. So $a_1$ is typically of
+order $1/\sqrt{n}$, and the following fact says that it is not much
+smaller with probability greater than one half.
+
+\begin{fact}\label{L20:fact:a1}
+Let $n \ge 1$ and let $(a_1, \dots, a_n)$ be uniformly distributed on
+$S^{n-1}$. Then
+$\displaystyle \Pr\Bigl[\abs{a_1} \ge \frac{2}{3\sqrt{n}}\Bigr] > \frac12$.
+\end{fact}
+
+We state this fact without proof. The picture behind it is that the band of
+the sphere where $\abs{a_1}$ is below a constant times $1/\sqrt{n}$ has
+width $\Theta(1/\sqrt{n})$, and for the constant $2/3$ it carries less than
+half of the area.
+\begin{center}
+\begin{tikzpicture}[x=1cm, y=1cm, thick]
+  \draw (0,0) circle (2);
+  \fill[pattern=north east lines, pattern color=gray]
+    (-1.97,0.35) arc[start angle=180, end angle=360,
+      x radius=1.97, y radius=0.45]
+    -- (1.97,-0.35) arc[start angle=360, end angle=180,
+      x radius=1.97, y radius=0.45] -- cycle;
+  \draw[gray] (-1.97,0.35) arc[start angle=180, end angle=360,
+      x radius=1.97, y radius=0.45];
+  \draw[gray, dashed] (1.97,0.35) arc[start angle=0, end angle=180,
+      x radius=1.97, y radius=0.45];
+  \draw[gray] (-1.97,-0.35) arc[start angle=180, end angle=360,
+      x radius=1.97, y radius=0.45];
+  \draw (-2,0) arc[start angle=180, end angle=360,
+      x radius=2, y radius=0.45];
+  \draw[dashed] (2,0) arc[start angle=0, end angle=180,
+      x radius=2, y radius=0.45];
+  \draw[gray, -{Stealth}] (0,-0.1) -- (0,2.05);
+  \node[above] at (0,2.05) {$a_1$};
+  \node[right] at (2.1,0) {$\Theta(1/\sqrt{n})$};
+\end{tikzpicture}
+\end{center}
+\added{As $n \to \infty$, the variable $\sqrt{n}\, a_1$ converges in
+distribution to a standard normal variable, so the probability in
+\cref{L20:fact:a1} tends to $2 (1 - \Phi(2/3)) \approx 0.505$, where $\Phi$
+is the standard normal distribution function. The fact therefore holds
+with little room to spare.}
+
+\subsubsection{The iterative step}\label{L20:sec:iterstep}
+
+Suppose that the eigenvalues of $A$ are
+$\lambda_1 > \lambda_2 \ge \dots \ge \lambda_n > 0$, with orthonormal
+eigenvectors $q_1, \dots, q_n$, and write
+$v^{(0)} = a_1 q_1 + \dots + a_n q_n$. By rotation invariance,
+$(a_1, \dots, a_n)$ is uniformly distributed on $S^{n-1}$. Normalization
+only rescales $v^{(k)}$, and the Rayleigh quotient does not change under
+rescaling. So we may consider power iteration without normalization,
+$v^{(k)} = A^k v^{(0)}$, and
+\[
+  \lambda^{(k)} = \frac{v^{(k)\top} A v^{(k)}}{v^{(k)\top} v^{(k)}} .
+\]
+By orthonormality,
+\begin{align*}
+  v^{(k)} &= a_1 \lambda_1^k q_1 + \dots + a_n \lambda_n^k q_n ,\\
+  v^{(k)\top} v^{(k)} &= a_1^2 \lambda_1^{2k} + \dots + a_n^2 \lambda_n^{2k} ,\\
+  v^{(k)\top} A v^{(k)} &= a_1^2 \lambda_1^{2k+1} + \dots
+    + a_n^2 \lambda_n^{2k+1} ,
+\end{align*}
+and therefore
+\begin{equation}\label{L20:eq:star}
+  \lambda^{(k)} = \frac{\sum_i a_i^2 \lambda_i^{2k+1}}
+    {\sum_i a_i^2 \lambda_i^{2k}} .
+\end{equation}
+Let $\varepsilon^{(k)} = \lambda_1 - \lambda^{(k)}$.
+
+\begin{claim}\label{L20:claim:pi}
+If \added{$a_1 \ne 0$}, then for every $k \ge 0$,
+\[
+  0 \le \varepsilon^{(k)} \le \frac{\lambda_1 - \lambda_n}{a_1^2}
+  \Bigl(\frac{\lambda_2}{\lambda_1}\Bigr)^{2k} .
+\]
+In particular, $\varepsilon^{(k)} = O\bigl((\lambda_2/\lambda_1)^{2k}\bigr)$
+as $k \to \infty$.
+\end{claim}
+
+\begin{proof}
+By \eqref{L20:eq:star}, $\lambda^{(k)}$ is a weighted average of the
+$\lambda_i$, so $\lambda^{(k)} \le \lambda_1$ and $\varepsilon^{(k)} \ge 0$.
+Next,
+\begin{align*}
+  \varepsilon^{(k)} = \lambda_1 - \lambda^{(k)}
+  &= \frac{\lambda_1 \bigl(\sum_i a_i^2 \lambda_i^{2k}\bigr)
+       - \sum_i a_i^2 \lambda_i^{2k+1}}
+      {\sum_i a_i^2 \lambda_i^{2k}} \\
+  &\overset{\text{(a)}}{\le}
+     \frac{\lambda_1 \bigl(\sum_i a_i^2 \lambda_i^{2k}\bigr)
+       - a_1^2 \lambda_1^{2k+1}
+       - \bigl(\sum_{i>1} a_i^2 \lambda_i^{2k}\bigr) \lambda_n}
+      {\sum_i a_i^2 \lambda_i^{2k}} \\
+  &= \frac{\bigl(\sum_{i>1} a_i^2 \lambda_i^{2k}\bigr)
+       (\lambda_1 - \lambda_n)}
+      {a_1^2 \lambda_1^{2k} + \sum_{i>1} a_i^2 \lambda_i^{2k}} \\
+  &\overset{\text{(b)}}{\le}
+     \frac{\bigl(\sum_{i=1}^{n} a_i^2 \lambda_2^{2k}\bigr)
+       (\lambda_1 - \lambda_n)}
+      {a_1^2 \lambda_1^{2k} + \sum_{i=1}^{n} a_i^2 \lambda_2^{2k}}
+   = \frac{(\lambda_1 - \lambda_n) \lambda_2^{2k}}
+      {a_1^2 \lambda_1^{2k} + \lambda_2^{2k}}
+   \le \frac{\lambda_1 - \lambda_n}{a_1^2}
+      \Bigl(\frac{\lambda_2}{\lambda_1}\Bigr)^{2k} .
+\end{align*}
+Step (a) uses $\lambda_i^{2k+1} \ge \lambda_i^{2k} \lambda_n$ for $i > 1$.
+Step (b) holds because $y \mapsto (\lambda_1 - \lambda_n)\, y /
+(a_1^2 \lambda_1^{2k} + y)$ is nondecreasing for $y \ge 0$, and
+$\sum_{i>1} a_i^2 \lambda_i^{2k} \le \lambda_2^{2k} \sum_{i>1} a_i^2 \le
+\lambda_2^{2k} \sum_{i=1}^{n} a_i^2 = \lambda_2^{2k}$.
+\end{proof}
+
+This rate is not good enough for computing the Fiedler vector. Let
+$L = L(P_n)$ with $n \ge 3$. By \cref{ch:L07}, the eigenvalues of $L$ are
+$2 (1 - \cos(\pi j/n))$ for $j = 0, 1, \dots, n-1$. For small $j \ge 1$
+this is approximately $\pi^2 / (n/j)^2$, so the spectrum begins
+$0, \pi^2/n^2, \pi^2/(n/2)^2, \pi^2/(n/3)^2, \dots$, and the largest
+eigenvalue is \added{$2 (1 + \cos(\pi/n)) < 4$}. We want the eigenvector
+$q_2$ of $\lambda_2 \approx \pi^2/n^2$, so we need $q_2$ to be the top
+eigenvector. Try $M = \added{4} I - L$. It is positive semidefinite and maps
+$\one^{\perp}$ to itself; starting with $v^{(0)} \perp \one$ removes its
+eigenvalue $4$ on $\one$. On $\one^{\perp}$, the largest eigenvalue of $M$
+is $4 - \lambda_2 \approx 4 - \pi^2/n^2$, with eigenvector $q_2$, and the
+next one is $4 - \lambda_3 \approx 4 - 4\pi^2/n^2$. But
+\[
+  \frac{4 - \lambda_3}{4 - \lambda_2} \approx
+  \frac{4n^2 - 4\pi^2}{4n^2 - \pi^2} ;
+\]
+\added{precisely, $(4 - \lambda_3)/(4 - \lambda_2) \ge 1 - \lambda_3 /
+(4 - \lambda_2) \ge 1 - 2\pi^2/n^2$, since
+$\lambda_3 = 2 (1 - \cos(2\pi/n)) \le 4\pi^2/n^2$ by
+$1 - \cos y \le y^2/2$, and $4 - \lambda_2 \ge 2$.} So the bound of
+\cref{L20:claim:pi} shrinks by a constant factor only every $\Omega(n^2)$
+iterations: we need about $n^2$ iterations per bit.
+
+\subsection{Inverse iteration}\label{L20:sec:inverse}
+
+If we have a fast solver for systems with matrix $A$, we can use it to
+find the smallest nonzero eigenvalue instead. In this subsection, $A$ is an
+SPSD $n \times n$ matrix, $n \ge 2$, \added{whose null space is exactly
+$\Span\{\one\}$}, as for the Laplacian of a connected graph. Its eigenvalues
+are $0 = \mu_1 < \mu_2 \le \dots \le \mu_n$, with orthonormal eigenvectors
+$q_1 = \one/\sqrt{n}, q_2, \dots, q_n$.
+
+\begin{algorithm}[Inverse iteration]\label{L20:alg:inverse}
+Input: $A$ as above and $\varepsilon \in (0, 1]$.
+
+Initialization: choose $v^{(0)}$ uniformly at random among the unit
+vectors orthogonal to $\one$.
+
+For $i = 1$ to $k$, where
+$k = \bigl\lceil \frac{c}{\varepsilon}
+\ln\bigl(\frac{cn}{\varepsilon}\bigr) \bigr\rceil$ for a suitable
+constant $c$ \added{($c = 9/2$ suffices, by \cref{L20:thm:inverse})}:
+\begin{enumerate}
+  \item[($*$)] solve $A v^{(i)} = v^{(i-1)}$, taking the solution with
+  $v^{(i)} \perp \one$.
+\end{enumerate}
+Return $v^{(k)}$ and
+\(\displaystyle
+  \lambda^{(k)} = \frac{v^{(k)\top} A v^{(k)}}{v^{(k)\top} v^{(k)}} .
+\)
+\end{algorithm}
+
+The system in step ($*$) is solvable because $v^{(i-1)}$ is orthogonal to
+$\one$, hence lies in the range of $A$. If a solution is not orthogonal to
+$\one$, we project out its component along $\one$; the result is
+$A^{\dagger} v^{(i-1)}$. We may also rescale $v^{(i)}$ when it becomes too large,
+since rescaling does not change $\lambda^{(k)}$.
+
+\begin{theorem}\label{L20:thm:inverse}
+Let $A$ be as above, let \added{$0 < \varepsilon \le 1$}, and let $k$ be
+an integer with
+$k \ge \added{\frac{2}{\varepsilon}} \ln\bigl(\frac{9n}{2\varepsilon}\bigr)$.
+\added{With probability greater than $1/2$ over the choice of $v^{(0)}$,}
+inverse iteration returns
+\[
+  \lambda^{(k)} \le (1 + \varepsilon) \mu_2 .
+\]
+\end{theorem}
+
+\begin{proof}
+Write
+\[
+  r = v^{(0)} = \alpha_2 q_2 + \dots + \alpha_n q_n ;
+\]
+there is no $q_1$ term because $v^{(0)} \perp \one$. Up to a scalar factor,
+$v^{(k)} = (A^{\dagger})^k v^{(0)}$, so
+\begin{align*}
+  v^{(k)} &= \alpha_2 \mu_2^{-k} q_2 + \dots + \alpha_n \mu_n^{-k} q_n ,\\
+  v^{(k)\top} v^{(k)} &= \sum_{i \ge 2} \frac{\alpha_i^2}{\mu_i^{2k}} ,
+\end{align*}
+and
+\begin{equation}\label{L20:eq:twostar}
+  \lambda^{(k)} = \frac{v^{(k)\top} A v^{(k)}}{v^{(k)\top} v^{(k)}}
+  = \frac{\sum_{i \ge 2} \alpha_i^2 / \mu_i^{2k-1}}
+         {\sum_{i \ge 2} \alpha_i^2 / \mu_i^{2k}}
+  \eqqcolon (**) .
+\end{equation}
+
+Assume that $\alpha_2 \ne 0$; this holds in the event considered below. We
+pick
+\[
+  j = \max \Bigl\{ i : \mu_i \le \Bigl(1 + \added{\frac{\varepsilon}{2}}\Bigr)
+  \mu_2 \Bigr\} ,
+\]
+so that $\mu_i \le (1 + \varepsilon/2) \mu_2$ for $2 \le i \le j$ and
+$\mu_i > (1 + \varepsilon/2) \mu_2$ for $i > j$. Split the numerator of
+$(**)$ as $N_1 + N_2$ and the denominator as $D_1 + D_2$, where $N_1$ and
+$D_1$ are the sums over $2 \le i \le j$, and $N_2$ and $D_2$ the sums over
+$i > j$. \added{Then $(N_1 + N_2)/(D_1 + D_2) \le N_1/D_1 + N_2/(D_1 +
+D_2)$, and $D_1 + D_2 \ge \alpha_2^2 / \mu_2^{2k}$.} Hence
+\begin{align*}
+  (**) &\le
+  \frac{\sum_{2 \le i \le j} \alpha_i^2 / \mu_i^{2k-1}}
+       {\sum_{2 \le i \le j} \alpha_i^2 / \mu_i^{2k}}
+  + \frac{\sum_{\added{i > j}} \alpha_i^2 / \mu_i^{2k-1}}
+         {\added{\sum_{i \ge 2}} \alpha_i^2 / \mu_i^{2k}} \\
+  &\le \mu_j + \frac{\sum_{\added{i > j}} \alpha_i^2 / \mu_i^{2k-1}}
+                    {\alpha_2^2 / \mu_2^{2k}} \\
+  &= \mu_j + \Bigl(\frac{\mu_2}{\alpha_2^2}\Bigr) \sum_{i > j} \alpha_i^2
+     \Bigl(\frac{\mu_2}{\mu_i}\Bigr)^{2k-1} \\
+  &\le \mu_j + \frac{\mu_2}{\alpha_2^2}
+     \Bigl(\frac{\mu_2}{\mu_{j+1}}\Bigr)^{2k-1} . \tag{$*{*}*$}
+\end{align*}
+The first fraction is at most $\mu_j$ because it is a weighted average of
+the $\mu_i$ with $2 \le i \le j$: each term of its numerator is $\mu_i$
+times the corresponding term of its denominator. The last step uses
+$\mu_i \ge \mu_{j+1}$ for $i > j$ and $\sum_i \alpha_i^2 = 1$. If $j = n$,
+the sums over $i > j$ are empty and the second terms are $0$.
+
+Now $\mu_j \le (1 + \varepsilon/2) \mu_2$ and
+$\mu_2 / \mu_{j+1} < 1 / (1 + \varepsilon/2)$, so
+\[
+  (*{*}*) \le \Bigl(1 + \frac{\varepsilon}{2}\Bigr) \mu_2
+  + \frac{\mu_2}{\alpha_2^2}
+    \Bigl( \frac{1}{1 + \varepsilon/2} \Bigr)^{2k-1} . \tag{$\ddagger$}
+\]
+
+The coordinates $(\alpha_2, \dots, \alpha_n)$ of $v^{(0)}$ in the
+orthonormal basis $q_2, \dots, q_n$ of $\one^{\perp}$ are uniformly
+distributed on the unit sphere of $\R^{n-1}$. By \cref{L20:fact:a1} in
+dimension $n - 1$, with probability greater than $1/2$ we have
+\[
+  \abs{\alpha_2} \ge \frac{2}{3\sqrt{n-1}} \ge \frac{2}{3\sqrt{n}} ,
+  \quad\text{that is,}\quad
+  \alpha_2^2 \ge \frac{4}{9n} .
+\]
+In this event, suppose that $k$ satisfies
+\[
+  \frac{1}{\alpha_2^2} \Bigl( \frac{1}{1 + \varepsilon/2} \Bigr)^{2k-1}
+  \le \Bigl(\frac{4}{9n}\Bigr)^{-1}
+      \Bigl( \frac{1}{1 + \varepsilon/2} \Bigr)^{2k-1}
+  \le \frac{\varepsilon}{2} ,
+\]
+that is,
+\begin{equation}\label{L20:eq:box}
+  \Bigl( \frac{1}{1 + \varepsilon/2} \Bigr)^{2k-1} \le \frac{2\varepsilon}{9n} ,
+  \quad\text{or equivalently}\quad
+  \boxed{\Bigl(1 + \frac{\varepsilon}{2}\Bigr)^{2k-1} \ge \frac{9n}{2\varepsilon}} .
+\end{equation}
+Then
+\[
+  (\ddagger) \le \Bigl(1 + \frac{\varepsilon}{2}\Bigr) \mu_2
+  + \frac{\varepsilon}{2} \mu_2 = (1 + \varepsilon) \mu_2 ,
+\]
+and thus $\lambda^{(k)} \le (1 + \varepsilon) \mu_2$.
+
+To finish the proof, we show that every integer
+$k \ge (2/\varepsilon) \ln(9n/(2\varepsilon))$ satisfies the boxed
+inequality \eqref{L20:eq:box}. Set $\tau = 2k - 1$. \added{Since
+$0 < \varepsilon \le 1$, we have
+$\ln(1 + \varepsilon/2) \ge (\varepsilon/2)/(1 + \varepsilon/2) \ge
+\varepsilon/3$, that is, $(1 + \varepsilon/2)^{2/\varepsilon} \ge
+e^{2/3}$. Hence
+\[
+  \Bigl(1 + \frac{\varepsilon}{2}\Bigr)^{\tau}
+  = \Bigl( \Bigl(1 + \frac{\varepsilon}{2}\Bigr)^{2/\varepsilon}
+    \Bigr)^{\varepsilon\tau/2}
+  \ge e^{\varepsilon\tau/3} ,
+\]
+and the boxed inequality holds as soon as
+\begin{align*}
+  \frac{\varepsilon}{3} \tau &\ge \ln\Bigl(\frac{9n}{2\varepsilon}\Bigr) ,
+  \quad\text{that is,}\quad
+  \tau \ge \frac{3}{\varepsilon} \ln\Bigl(\frac{9n}{2\varepsilon}\Bigr) ,
+  \quad\text{or}\quad
+  k \ge \frac12 + \frac{3}{2\varepsilon}
+    \ln\Bigl(\frac{9n}{2\varepsilon}\Bigr) .
+\end{align*}
+Since $\ln(9n/(2\varepsilon)) \ge \ln(9/2) > 1 \ge \varepsilon$, this
+follows from $k \ge (2/\varepsilon) \ln(9n/(2\varepsilon))$.}
+\end{proof}
+
+\subsection{Finding all the eigenvalues and eigenvectors}\label{L20:sec:all}
+
+Two important methods compute all the eigenvalues and eigenvectors of a
+matrix: the Arnoldi iteration, for general matrices, and the Lanczos
+iteration, for symmetric matrices.
+
+\begin{claim}\label{L20:claim:roots}
+Computing eigenvalues is as hard as finding roots of polynomials. More
+precisely, for every polynomial
+$P(z) = z^m + a_{m-1} z^{m-1} + \dots + a_0$ with $m \ge 1$, there is an
+$m \times m$ matrix $C_p$ whose entries are $0$, $1$ and
+$-a_0, \dots, -a_{m-1}$, such that the eigenvalues of $C_p$ are exactly the
+roots of $P$, with multiplicity.
+\end{claim}
+
+\begin{proof}
+Let $C_p$ be the \emph{companion matrix} of $P$,
+\[
+  C_p =
+  \begin{pmatrix}
+    0 & \cdots & & 0 & -a_0 \\
+    1 & 0 & \cdots & 0 & -a_1 \\
+      & \ddots & \ddots & \vdots & \vdots \\
+    0 & & \ddots & 0 & -a_{m-2} \\
+    0 & & & 1 & -a_{m-1}
+  \end{pmatrix} .
+\]
+We have $\det(\added{zI - C_p}) = P(z)$, so the characteristic polynomial
+of $C_p$ is $P$. \added{To verify this, expand the determinant along the
+last column. The matrix $zI - C_p$ has $z$ on the diagonal, except for the
+entry $z + a_{m-1}$ in the corner, $-1$ on the subdiagonal, and last
+column $(a_0, \dots, a_{m-2}, z + a_{m-1})^{\top}$. Deleting row $i$ and
+the last column leaves a block lower triangular matrix whose diagonal
+blocks are an $(i - 1) \times (i - 1)$ lower bidiagonal matrix with $z$ on
+the diagonal and an $(m - i) \times (m - i)$ upper bidiagonal matrix with
+$-1$ on the diagonal; its determinant is $z^{i-1} (-1)^{m-i}$. With the
+cofactor sign $(-1)^{i+m}$, the $i$-th term of the expansion is
+$a_{i-1} z^{i-1}$ for $i < m$ and $(z + a_{m-1}) z^{m-1}$ for $i = m$, and
+these terms add up to $P(z)$.} Hence an algorithm that computes the
+eigenvalues of every matrix also computes the roots of every polynomial.
+\end{proof}

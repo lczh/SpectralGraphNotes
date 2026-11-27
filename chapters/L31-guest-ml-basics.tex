@@ -1,0 +1,300 @@
+\section{Guest: Machine Learning Basics for Graph Neural Networks}\label{ch:L31}
+\chaptersource{Lecture of April 20, 2020, the first of three guest lectures
+by Zico Kolter. Transcribed from his handwritten notes.}
+
+This lecture sets up supervised learning in the form that the next two
+lectures apply to graphs. We define the data, the hypothesis functions and
+the loss functions, and we state the training problem as the minimization
+of an average loss. We solve it by gradient descent and by minibatch
+stochastic gradient descent, and we compute the gradient of the logistic
+loss for a linear hypothesis. The same question for a two-layer neural
+network leads to backpropagation, the first topic of \cref{ch:L32}.
+
+\subsection{Machine learning and graph neural networks}
+
+Three guest lectures by Zico Kolter cover the following topics:
+\begin{enumerate}
+  \item an introduction to machine learning, with connections to graph
+        methods;
+  \item neural networks;
+  \item graph neural networks: graph convolutional networks and the graph
+        transformer.
+\end{enumerate}
+
+\subsection{Background on machine learning}
+
+\subsubsection{Supervised learning}
+
+In \emph{supervised learning} we are given \emph{training data}: pairs
+$(x^{(i)}, y^{(i)})$, $i = 1, \dots, m$, of an input
+$x^{(i)} \in \mathcal{X}$ and the corresponding output
+$y^{(i)} \in \mathcal{Y}$. The task is to learn a function
+$h \colon \mathcal{X} \to \mathcal{Y}$ that predicts the output of an
+input.
+
+\begin{example}
+In digit recognition, $x \in \R^{28 \times 28}$ is the image of a digit,
+given by its pixel values, and $y \in \{0, \dots, 9\}$ is its class label.
+\end{example}
+
+Most of machine learning assumes that the pairs $(x^{(i)}, y^{(i)})$ are
+independent and identically distributed (i.i.d.), that is, drawn
+independently from one distribution $\mathcal{D}$ on
+$\mathcal{X} \times \mathcal{Y}$. Instead, we consider the case in which
+the pairs are the nodes of a graph and only some of the nodes carry an
+output (\cref{L31:fig:semisup}). This is the \emph{semi-supervised
+setting}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[thick,
+  vtx/.style={circle, draw, inner sep=2.5pt, minimum size=11mm, font=\small}]
+  \node[vtx] (n1) at (0,2)     {$x^{(1)}, y^{(1)}$};
+  \node[vtx] (n2) at (2.8,2)   {$x^{(2)}, y^{(2)}$};
+  \node[vtx] (n5) at (5.6,2.3) {$x^{(5)}$};
+  \node[vtx] (n3) at (4.2,0.3) {$x^{(3)}, y^{(3)}$};
+  \node[vtx] (n4) at (1.3,-0.5) {$x^{(4)}, y^{(4)}$};
+  \draw (n1) -- (n2);
+  \draw (n1) -- (n4);
+  \draw (n2) -- (n3);
+  \draw (n4) -- (n3);
+  \draw (n3) -- (n5);
+\end{tikzpicture}
+\caption{Data points as the nodes of a graph. Node $5$ has an input
+$x^{(5)}$ but no label.}
+\label{L31:fig:semisup}
+\end{figure}
+
+\subsubsection{Notation and the learning problem}
+
+Throughout the three lectures, the inputs are vectors
+$x^{(i)} \in \R^n$, $i = 1, \dots, m$: here $m$ is the number of training
+points and $n$ is the dimension of the input data. (Elsewhere in the
+course, $m$ and $n$ are the numbers of edges and vertices of a graph.) The
+outputs are labels $y^{(i)} \in \{-1, +1\}$.
+
+\begin{definition}\label{L31:def:hypothesis}
+A \emph{hypothesis function} is a map $h_\theta \colon \R^n \to \R$ that
+depends on a vector of \emph{parameters} $\theta \in \R^k$. The value
+$h_\theta(x)$ is the confidence of a positive or a negative label: the
+prediction is good when $h_\theta(x) > 0$ for $y = +1$ and
+$h_\theta(x) < 0$ for $y = -1$.
+\end{definition}
+
+\begin{example}\label{L31:ex:hypotheses}
+The \emph{linear hypothesis} is $h_\theta(x) = \theta^{\top} x$ with
+$\theta \in \R^n$. A \emph{two-layer neural network} with $d$ hidden units
+is
+\[
+  h_\theta(x) = W_2\, \sigma(W_1 x + b_1) + b_2 , \qquad
+  \theta = \{ W_1 \in \R^{d \times n},\ W_2 \in \R^{1 \times d},\
+  b_1 \in \R^d,\ b_2 \in \R \} ,
+\]
+where $\sigma \colon \R \to \R$ is a nonlinearity applied entrywise, for
+example the ReLU, $\sigma(z) = \max\{z, 0\}$.
+\end{example}
+
+\begin{definition}\label{L31:def:loss}
+A \emph{loss function} is a map
+$\ell \colon \R \times \{-1, +1\} \to \R_{\ge 0}$. The value
+$\ell(h_\theta(x), y)$ measures how well the hypothesis predicts $y$ at
+$x$; smaller is better.
+\end{definition}
+
+\begin{example}\label{L31:ex:zeroone}
+The \emph{$0/1$ loss} is
+\[
+  \ell^{0/1}(h_\theta(x), y) =
+  \begin{cases}
+    0 & \text{if } \sign(h_\theta(x)) = y, \\
+    1 & \text{otherwise}.
+  \end{cases}
+\]
+As a function of the product $y \cdot h_\theta(x)$, it is a step:
+\begin{center}
+\begin{tikzpicture}[thick, x=0.9cm, y=0.9cm]
+  \draw (-2,0) -- (2,0) node[below left] {$y \cdot h_\theta(x)$};
+  \draw (0,-0.2) -- (0,1.6);
+  \draw[gray, line width=1.6pt] (-1.6,1) -- (0,1) -- (0,0) -- (1.6,0);
+\end{tikzpicture}
+\end{center}
+\end{example}
+
+The $0/1$ loss is a poor training objective for two reasons. Minimizing
+its average over a training set is NP-hard in
+general~\cite{johnson1978densest}; we state this without proof. It is
+also not differentiable, so gradient methods do not apply to it.
+Instead, one uses the \emph{logistic loss}
+\[
+  \ell^{\mathrm{logistic}}(h_\theta(x), y)
+  = \log\bigl(1 + \exp(-y \cdot h_\theta(x))\bigr) ,
+\]
+which, as a function of $y \cdot h_\theta(x)$, decreases smoothly:
+\begin{center}
+\begin{tikzpicture}[thick, x=0.9cm, y=0.9cm]
+  \draw (-2.4,0) -- (2.4,0) node[below left] {$y \cdot h_\theta(x)$};
+  \draw (0,-0.2) -- (0,2.4);
+  \draw[gray, line width=1.2pt, domain=-2:2.3, samples=40]
+    plot (\x, {ln(1+exp(-\x))});
+\end{tikzpicture}
+\end{center}
+By the chain rule, its derivative with respect to $\theta$ is
+\begin{equation}\label{L31:eq:logisticgrad}
+  \frac{\partial \ell}{\partial \theta}
+  = \frac{\exp(-y \cdot h_\theta(x))}{1 + \exp(-y \cdot h_\theta(x))}
+    \cdot (-y) \cdot \frac{\partial h_\theta(x)}{\partial \theta}
+  = \sigma(-y \cdot h_\theta(x)) \cdot (-y) \cdot
+    \frac{\partial h_\theta(x)}{\partial \theta} ,
+\end{equation}
+where $\sigma(t) = 1 / (1 + \exp(-t))$ is the \emph{sigmoid function}. (In
+this formula $\sigma$ is the sigmoid, not the ReLU.) The second equality
+holds because $e^{-z} / (1 + e^{-z}) = 1 / (e^{z} + 1) = \sigma(-z)$. The
+sigmoid increases from $0$ to $1$:
+\begin{center}
+\begin{tikzpicture}[thick, x=0.6cm, y=1.2cm]
+  \draw (-4,0) -- (4,0);
+  \draw (0,-0.15) -- (0,1.3);
+  \draw[gray, line width=1.2pt, domain=-3.8:3.8, samples=40]
+    plot (\x, {1/(1+exp(-1.6*\x))});
+\end{tikzpicture}
+\end{center}
+
+The canonical problem of machine learning is to choose the parameters by
+minimizing the average loss on the training data:
+\begin{equation}\label{L31:eq:erm}\tag{$*$}
+  \operatorname*{minimize}_{\theta} \;
+  \frac{1}{m} \sum_{i=1}^{m} \ell\bigl(h_\theta(x^{(i)}), y^{(i)}\bigr) .
+\end{equation}
+What we really want is a small loss on new data from the same
+distribution:
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \E_{(x, y) \sim \mathcal{D}} \bigl[ \ell(h_\theta(x), y) \bigr] .
+\]
+\Cref{ch:L32} returns to the difference between the two problems.
+
+\subsection{Gradient descent}
+
+We solve \eqref{L31:eq:erm} by gradient descent. With a step size
+$\alpha > 0$, it repeats the update
+\[
+  \theta \coloneqq \theta - \alpha \nabla_\theta
+  \frac{1}{m} \sum_{i=1}^{m} \ell\bigl(h_\theta(x^{(i)}), y^{(i)}\bigr) .
+\]
+Each step uses all $m$ training points. The following variant uses only a
+few of them per step.
+
+\begin{algorithm}[Minibatch stochastic gradient descent]\label{L31:alg:sgd}
+Input: the training data, a step size $\alpha > 0$, a batch size
+$p \le m$ (for example, $p = 64$), and an initial $\theta$. Repeat:
+\begin{enumerate}
+  \item Select a minibatch
+  $B \subseteq \bigl\{ (x^{(i)}, y^{(i)}) : i = 1, \dots, m \bigr\}$ with
+  $\abs{B} = p$, uniformly at random and without replacement.
+  \item Take a gradient step with respect to the gradient on $B$ only:
+  \[
+    \theta \coloneqq \theta - \alpha\,
+    \nabla_\theta \frac{1}{p} \sum_{(x, y) \in B} \ell(h_\theta(x), y) .
+  \]
+\end{enumerate}
+\end{algorithm}
+
+The gradient in step~2 is a stochastic approximation of the full gradient.
+\added{Each training pair lies in $B$ with probability $p/m$, so the
+expectation of this gradient over the choice of $B$ is exactly the full
+gradient.}
+
+\subsubsection{Computing the gradient}
+
+The gradient is linear, so
+\[
+  \nabla_\theta \frac{1}{p} \sum_{(x, y) \in B} \ell(h_\theta(x), y)
+  = \frac{1}{p} \sum_{(x, y) \in B} \nabla_\theta \ell(h_\theta(x), y) ,
+\]
+and it suffices to compute the gradient of the loss at a single pair
+$(x, y)$.
+
+\begin{example}[Logistic regression]\label{L31:ex:logreg}
+Let
+\[
+  \ell(h_\theta(x), y) = \log\bigl(1 + \exp(-y \cdot h_\theta(x))\bigr),
+  \qquad h_\theta(x) = \theta^{\top} x , \qquad x, \theta \in \R^n .
+\]
+Then
+\begin{align*}
+  \nabla_\theta \log\bigl(1 + \exp(-y \cdot \theta^{\top} x)\bigr)
+  &= \frac{1}{1 + \exp(-y \cdot \theta^{\top} x)}
+     \cdot \exp(-y \cdot \theta^{\top} x)
+     \cdot \nabla_\theta(-y \cdot \theta^{\top} x) \\
+  &= \frac{\exp(-y \cdot \theta^{\top} x)}{1 + \exp(-y \cdot \theta^{\top} x)}
+     \cdot (-y \cdot x) \\
+  &= \underbrace{\frac{1}{1 + \exp(y \cdot \theta^{\top} x)}}_{\sigma(-y \cdot \theta^{\top} x)}
+     \cdot (-y \cdot x) .
+\end{align*}
+\added{Write $z = y \cdot \theta^{\top} x$. The sketch below shows the
+logistic loss $\log(1 + e^{-z})$, the gray curve, which grows without
+bound on the left, and the factor $\sigma(-z)$, the black curve, which
+falls from about $1$ on the left to $0$ on the right. The two labels
+$\approx -1$ and $\approx 0$, drawn in gray with their arrows, are the
+slope of the loss, $\frac{d}{dz} \log(1 + e^{-z}) = -\sigma(-z)$, at the
+left and at the right.}
+\begin{center}
+\begin{tikzpicture}[thick, x=0.6cm, y=1.2cm]
+  \draw (-4,0) -- (4,0);
+  \draw (0,-0.15) -- (0,1.7);
+  \draw[gray, line width=1.2pt, domain=-3.5:3.8, samples=40]
+    plot (\x, {0.42*ln(1+exp(-\x))});
+  \draw[line width=1.2pt, domain=-3.8:3.8, samples=40]
+    plot (\x, {1/(1+exp(1.6*\x))});
+  \draw[gray, -{Stealth}] (-3.4,-0.55) -- (-3.4,0.9);
+  \node[below, gray, font=\small] at (-3.4,-0.55) {$\approx -1$};
+  \draw[gray, -{Stealth}] (3.2,-0.55) -- (3.2,-0.05);
+  \node[below, gray, font=\small] at (3.2,-0.55) {$\approx 0$};
+\end{tikzpicture}
+\end{center}
+\end{example}
+
+\begin{example}[Neural network]\label{L31:ex:nn}
+Let $\ell$ be the logistic loss and let $h_\theta$ be the two-layer
+network of Example~\ref{L31:ex:hypotheses}:
+\[
+  h_\theta(x) = W_2\, \sigma(W_1 x + b_1) + b_2 , \qquad
+  \theta = \{ W_1 \in \R^{d \times n},\ W_2 \in \R^{1 \times d},\
+     b_1 \in \R^d,\ b_2 \in \R \} ,
+\]
+where $\sigma \colon \R \to \R$, applied entrywise to a vector, is the
+ReLU $\sigma(z) = \max\{z, 0\}$:
+\begin{center}
+\begin{tikzpicture}[thick, x=0.8cm, y=0.8cm]
+  \draw (-2,0) -- (2,0);
+  \draw (0,-0.2) -- (0,1.8);
+  \draw[gray, line width=1.6pt] (-1.8,0) -- (0,0) -- (1.5,1.5);
+\end{tikzpicture}
+\end{center}
+To train this network, we need gradients such as
+$\nabla_{W_1} \ell(h_\theta(x), y)$, the $d \times n$ matrix of the partial
+derivatives of the loss with respect to the entries of $W_1$. The update
+\[
+  \theta \coloneqq \theta - \alpha \frac{1}{p} \sum_{(x, y) \in B}
+  \nabla_\theta \ell(h_\theta(x), y)
+\]
+is shorthand for one update per block of parameters:
+\begin{align*}
+  W_1 &\coloneqq W_1 - \alpha \frac{1}{p} \sum_{(x, y) \in B}
+     \nabla_{W_1} \ell(h_\theta(x), y) , \\
+  W_2 &\coloneqq W_2 - \alpha \frac{1}{p} \sum_{(x, y) \in B}
+     \nabla_{W_2} \ell(h_\theta(x), y) ,
+\end{align*}
+and likewise for $b_1$ and $b_2$. These gradients are computed by
+\emph{backpropagation}: the chain rule of multivariate calculus, together
+with some intelligent caching of intermediate results (\cref{ch:L32}).
+\end{example}
+
+\begin{fact}[Universal approximation]\label{L31:fact:universal}
+The two-layer network of Example~\ref{L31:ex:nn} is a \emph{universal function
+approximator}: for every continuous function $f$ on a compact set
+$K \subseteq \R^n$ and every $\varepsilon > 0$, there exist $d$ and
+parameters $\theta$ with $\abs{h_\theta(x) - f(x)} < \varepsilon$ for all
+$x \in K$. We state this without proof; see
+\cite{leshno1993multilayer}.
+\end{fact}

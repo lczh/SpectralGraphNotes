@@ -1,0 +1,723 @@
+\section{Random Walks with Restarts, Local PageRank, Spilling Paint}\label{ch:L25}
+\chaptersource{Lecture of April 3, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+A set of vertices with small conductance is separated from the rest of the
+graph by little edge weight. This lecture asks how to find such a set near
+a given vertex while looking at only a small part of the graph. The tool is
+the random walk with restarts, whose stationary vector is the local
+(personal) PageRank vector. We show that this vector exists, write it as a
+sum of lossy random walks and as the dry paint of a paint-spilling process,
+and approximate it locally by pushing wet paint. We then read the
+stationary vector as a circulation, state the main theorem on finding sets
+of low conductance among sweep sets, and begin an analysis through a
+grounded Laplacian and the Rayleigh quotients of \cref{ch:L12}.
+
+\subsection{Personal PageRank and spilling paint}\label{L25:sec:intro}
+
+Throughout this lecture, $G = (V, E, w)$ is an undirected graph with
+positive edge weights $w_e$, with $n = \abs{V}$ vertices and $m = \abs{E}$
+edges, in which every vertex has positive degree. Let $A$ be its weighted
+adjacency matrix, $d(v) = \sum_{x \in V} A_{vx}$ the degree of $v$, and
+$D = \diag(d)$ the degree matrix.
+
+\begin{definition}\label{L25:def:conductance}
+For $S \subseteq V$, the \emph{volume} and the \emph{boundary} of $S$ are
+\[
+  \vol(S) \coloneqq d(S) \coloneqq \sum_{v \in S} d(v) , \qquad
+  \partial S \coloneqq \{ (v, x) \in E : v \in S,\ x \notin S \} ,
+\]
+and \added{the weight of the boundary is
+$w(\partial S) \coloneqq \sum_{e \in \partial S} w_e$}. For
+$\emptyset \ne S \subsetneq V$, the \emph{conductance} of $S$ is
+\[
+  \Phi(S) \coloneqq \operatorname{Conductance}(S) \coloneqq
+  \frac{\added{w(\partial S)}}{\min\{ d(S), d(V \setminus S) \}} .
+\]
+\end{definition}
+
+For unit weights, $w(\partial S) = \abs{\partial S}$.
+
+Given a vertex $v \in V$, we want to find a small set $S$ with $v \in S$
+and small conductance. The idea is to find $S$ with local random walks,
+which explore only the part of the graph near $v$. This leads to local
+PageRank, the local version of Google's PageRank.
+
+\subsection{Two random walks}\label{L25:sec:walks}
+
+A \emph{distribution} on $V$ is a vector $p \in \R^n$ with $p \ge 0$ and
+$\norm{p}_1 = 1$.
+
+\begin{definition}\label{L25:def:walks}
+The \emph{regular} or \emph{eager} walk and the \emph{lazy} walk update a
+distribution $p^{(t)}$ by
+\[
+  p^{(t+1)} = W p^{(t)} , \quad W \coloneqq A^{\top} D^{-1} = A D^{-1} ,
+  \qquad\text{and}\qquad
+  p^{(t+1)} = \hat{W} p^{(t)} , \quad
+  \hat{W} \coloneqq \tfrac12 (I + W) ,
+\]
+respectively. Let $u$ be a distribution on $V$, for example the
+characteristic vector $\chi_v$ of a vertex $v$, and let $0 < \alpha < 1$.
+The eager and the lazy \emph{walk with resets} to $u$ are
+\begin{align*}
+  p^{(t+1)} &= \alpha u + (1 - \alpha) W p^{(t)} && \text{(eager)},\\
+  p^{(t+1)} &= \alpha u + (1 - \alpha) \hat{W} p^{(t)} && \text{(lazy)}.
+\end{align*}
+\end{definition}
+
+At each step, the walk with resets restarts from $u$ with probability
+$\alpha$ and otherwise takes a step of the eager or the lazy walk. To show
+that it has a stationary vector, we bound eigenvalues. For
+$M \in \R^{n \times n}$, let $\lambda(M)$ be the set of eigenvalues of
+$M$, and let
+\[
+  \abs{\lambda(M)} \coloneqq \max\{ \abs{\lambda} : \lambda \in \lambda(M) \}
+\]
+be its spectral radius. In general, the eigenvalues and eigenvectors of $M$
+are complex, and $\abs{a + ib} = \sqrt{a^2 + b^2}$.
+
+\begin{lemma}\label{L25:lem:rowsum}
+Let $M \in \R^{n \times n}$ with $M \ge 0$ entrywise, and let $s$ be the
+maximum row sum of $M$. Then $\abs{\lambda(M)} \le s$.
+\end{lemma}
+
+\begin{proof}
+Let $\lambda \in \lambda(M)$, and let $x \in \C^n$ be nonzero with
+$M x = \lambda x$. Fix an index $i$ with
+$\abs{x_i} = \max_j \abs{x_j}$, so $\abs{x_i} > 0$, and let $s_i$ be the
+sum of row $i$ of $M$. \added{If $s_i = 0$, then row $i$ of $M$ is zero,
+so $\lambda x_i = (Mx)_i = 0$ and $\lambda = 0 \le s$.} If $s_i > 0$, then
+\[
+  \frac{\lambda}{s_i}\, x_i = \Bigl( \frac{1}{s_i} M x \Bigr)_i
+  = \sum_j \frac{M_{ij}}{s_i}\, x_j
+\]
+is a convex combination of $x_1, \dots, x_n$, so its absolute value is at
+most $\abs{x_i}$. Hence $\abs{\lambda / s_i} \le 1$, that is,
+$\abs{\lambda} \le s_i \le s$.
+\end{proof}
+
+\begin{theorem}\label{L25:thm:stationary}
+Let $u$ be a distribution on $V$ and $0 < \alpha < 1$. There is a unique
+vector $P_u \in \R^n$ with
+\begin{equation}\label{L25:eq:stationary}
+  P_u = \alpha u + (1 - \alpha) W P_u , \tag{$*$}
+\end{equation}
+namely $P_u = \alpha \bigl( I - (1 - \alpha) W \bigr)^{-1} u$.
+\end{theorem}
+
+\begin{proof}
+Equation \eqref{L25:eq:stationary} is equivalent to
+$\bigl[ I - (1 - \alpha) W \bigr] P_u = \alpha u$, so it suffices to show
+that $I - (1 - \alpha) W$ is nonsingular, that is, that none of its
+eigenvalues is $0$.
+
+The matrix $W = A D^{-1}$ is nonnegative, and \added{each column of $W$
+sums to $1$, since $\sum_{x} A_{xv} / d(v) = 1$. Its transpose $D^{-1} A$
+is nonnegative with row sums $1$, and it has the same eigenvalues as $W$.
+Applying \cref{L25:lem:rowsum} to $D^{-1} A$ gives
+$\abs{\lambda(W)} \le 1$.}
+
+If $W x = \lambda x$, then
+$\bigl( I - (1 - \alpha) W \bigr) x = \bigl( 1 - (1 - \alpha) \lambda \bigr) x$,
+and conversely; so the eigenvalues of $I - (1 - \alpha) W$ are the numbers
+$\mu = 1 - (1 - \alpha) \lambda$ with $\lambda \in \lambda(W)$.
+\added{Every such $\mu$ satisfies}
+\begin{equation}\label{L25:eq:eigpos}
+  \added{\abs{\mu} \ge 1 - (1 - \alpha) \abs{\lambda}
+  \ge 1 - (1 - \alpha) = \alpha > 0 .}
+\end{equation}
+Hence $I - (1 - \alpha) W$ is nonsingular, and
+$P_u = \bigl( I - (1 - \alpha) W \bigr)^{-1} \alpha u$ is the unique
+solution.
+\end{proof}
+
+We call $P_u$ the \emph{stationary} vector of the walk with resets to $u$;
+it is the local (personal) PageRank vector of $u$, and we abbreviate local
+PageRank as LPR.
+
+\subsection{Spectral theorem}\label{L25:sec:spectral}
+
+\begin{fact}[Spectral theorem]\label{L25:thm:spectral}
+If $M \in \R^{n \times n}$ is symmetric, then
+$M = U^{\top} \Lambda U$, where
+$U^{\top} U = I$ and $\Lambda$ is a real diagonal
+matrix.
+\end{fact}
+
+Consequently, if $M$ is symmetric and $\abs{\lambda(M)} < 1$, then
+\[
+  (I - M)^{-1} = I + M + M^2 + \cdots ,
+\]
+because $M^t = U^{\top} \Lambda^t U$ and
+$\sum_{t \ge 0} \lambda^t = 1 / (1 - \lambda)$ for each eigenvalue
+$\lambda$ of $M$. The matrix $W = A D^{-1}$ is not symmetric, but still
+\begin{equation}\label{L25:eq:series}
+  P_u = \alpha \sum_{t \ge 0} (1 - \alpha)^t W^t u .
+\end{equation}
+\added{To see this, write $W = D^{1/2} N D^{-1/2}$ with
+$N = D^{-1/2} A D^{-1/2}$ symmetric. Then $N$ and $W$ have the same
+eigenvalues, so $\abs{\lambda\bigl( (1 - \alpha) N \bigr)} \le 1 - \alpha < 1$,
+and
+\[
+  \bigl( I - (1 - \alpha) W \bigr)^{-1}
+  = D^{1/2} \bigl( I - (1 - \alpha) N \bigr)^{-1} D^{-1/2}
+  = \sum_{t \ge 0} (1 - \alpha)^t D^{1/2} N^t D^{-1/2}
+  = \sum_{t \ge 0} (1 - \alpha)^t W^t .
+\]}
+Thus $P_u$ is a sum of lossy random walks from $u$: the eager walk from
+$u$ loses a fraction $\alpha$ of its remaining mass at each step, and
+$\alpha (1 - \alpha)^t W^t u$ is the mass it loses at step $t$. In
+particular, $P_u \ge 0$.
+
+\subsection{Spilling paint view of LPR}\label{L25:sec:paint}
+
+Start with a bucket of paint at a vertex $v$, or more generally with wet
+paint distributed as $u$. At each time $t$, a fraction $\alpha$ of the wet
+paint spills and dries where it is, and the remaining wet paint moves to a
+random neighbor, as in the eager walk. Let $s^{(t)}$ and $r^{(t)}$ be the
+distributions of dry and of wet paint at time $t$, with $s^{(0)} = 0$ and
+$r^{(0)} = u$. The evolution equations are
+\[
+  s^{(t+1)} = s^{(t)} + \alpha r^{(t)} , \qquad
+  r^{(t+1)} = (1 - \alpha) W r^{(t)} , \quad\text{so}\quad
+  r^{(t)} = (1 - \alpha)^t W^t r^{(0)} .
+\]
+The dry paint therefore converges to
+\[
+  s^{\infty} = \alpha \sum_{t \ge 0} r^{(t)}
+  = \alpha \sum_{t \ge 0} (1 - \alpha)^t W^t u = P_u ,
+\]
+by \eqref{L25:eq:series}: the stationary vector is the final distribution
+of the dry paint. We write $s^{\infty}(\text{eager}, \alpha) = P_u$, and
+$s^{\infty}(\text{lazy}, \alpha)$ for the same quantity with $\hat{W}$ in
+place of $W$. Since $\hat{W} \ge 0$ also has column sums $1$, the proof of
+\cref{L25:thm:stationary} applies to $\hat{W}$, and
+$s^{\infty}(\text{lazy}, \alpha)
+= \alpha \bigl( I - (1 - \alpha) \hat{W} \bigr)^{-1} u$.
+
+\begin{claim}\label{L25:claim:lazy}
+Let $u$ be a distribution on $V$, let $0 < \alpha < 1$, and set
+$\beta = 2 \alpha / (1 + \alpha)$. Then
+$s^{\infty}(\text{lazy}, \alpha) = s^{\infty}(\text{eager}, \beta)$. Since
+$\alpha < \beta < 2 \alpha$, the regular and the lazy walk give the same
+local PageRank vectors, up to a constant factor in the reset probability.
+\end{claim}
+
+\begin{proof}
+Since $\hat{W} = I/2 + W/2$,
+\begin{align*}
+  s^{\infty}(\text{lazy}, \alpha)
+  &= \alpha \Bigl( I - (1 - \alpha) \Bigl( \frac{I}{2} + \frac{W}{2} \Bigr)
+     \Bigr)^{-1} u
+   = \alpha \Bigl( \frac{1 + \alpha}{2}\, I
+     - \frac{1 - \alpha}{2}\, W \Bigr)^{-1} u \\
+  &= \frac{2 \alpha}{1 + \alpha}
+     \Bigl( I - \frac{1 - \alpha}{1 + \alpha}\, W \Bigr)^{-1} u .
+\end{align*}
+With $\beta = 2 \alpha / (1 + \alpha)$ we have
+$1 - \beta = (1 - \alpha) / (1 + \alpha)$, so
+\[
+  s^{\infty}(\text{lazy}, \alpha)
+  = \beta \bigl( I - (1 - \beta) W \bigr)^{-1} u
+  = s^{\infty}(\text{eager}, \beta) . \qedhere
+\]
+\end{proof}
+
+\subsection{Pushing wet paint}\label{L25:sec:push}
+
+Suppose that dry paint $s \ge 0$ and wet paint $r \ge 0$ are distributed on
+$V$. Running the paint-spilling process from $(s, r)$ ends with the dry
+paint
+\[
+  P_{s,r} = s + \alpha \sum_{t \ge 0} (1 - \alpha)^t W^t r
+  = s + \alpha \bigl( I - (1 - \alpha) W \bigr)^{-1} r .
+\]
+A partial update moves only the wet paint at a single vertex. In the rest
+of this subsection, $G$ has unit weights, so $d(v)$ is the number of
+neighbors of $v$; let $N(v)$ be the set of neighbors of $v$.
+
+\begin{definition}[Unweighted case]\label{L25:def:update}
+For $v \in V$, the \emph{update} $\mathrm{Update}_v(s, r) = (s', r')$ is
+\[
+  s'(x) =
+  \begin{cases}
+    s(x) + \alpha r(x) & \text{if } x = v , \\
+    s(x) & \text{if } x \ne v ,
+  \end{cases}
+  \qquad
+  r'(x) =
+  \begin{cases}
+    0 & \text{if } x = v , \\
+    r(x) + \dfrac{1 - \alpha}{d(v)}\, r(v) & \text{if } x \in N(v) ,\\
+    r(x) & \text{otherwise.}
+  \end{cases}
+\]
+\end{definition}
+
+An update dries the fraction $\alpha$ of the wet paint at $v$ and moves the
+rest as one step of the eager walk.
+
+\begin{lemma}\label{L25:lem:push}
+For all $s, r \ge 0$ and $v \in V$, if
+$(s', r') = \mathrm{Update}_v(s, r)$, then $P_{s', r'} = P_{s,r}$.
+\end{lemma}
+
+\begin{proof}
+This lemma is from Spielman's notes~\cite{spielman2010personal}.
+\added{Let $R = \bigl( I - (1 - \alpha) W \bigr)^{-1}$. For unit weights,
+$W \chi_v = \frac{1}{d(v)} \sum_{x \in N(v)} \chi_x$, so
+\[
+  s' = s + \alpha r(v) \chi_v , \qquad
+  r' = r - r(v) \chi_v + (1 - \alpha) r(v) W \chi_v
+  = r - r(v) \bigl( I - (1 - \alpha) W \bigr) \chi_v .
+\]
+Hence
+\[
+  P_{s', r'} = s + \alpha r(v) \chi_v + \alpha R r
+  - \alpha r(v) R \bigl( I - (1 - \alpha) W \bigr) \chi_v
+  = P_{s,r} + \alpha r(v) \chi_v - \alpha r(v) \chi_v = P_{s,r} .
+\]}
+\end{proof}
+
+\begin{algorithm}[$\mathrm{ApproxPainting}(u, \alpha, \varepsilon)$]
+\label{L25:alg:approxpainting}
+\leavevmode
+\begin{description}
+  \item[Input:] a vertex $u$, a reset probability $0 < \alpha < 1$ and a
+  tolerance $\varepsilon > 0$.
+  \item[Init:] $s = 0$ and $r = \chi_u$.
+  \item[Loop:] while there is $v \in V$ with $r(v) \ge \varepsilon d(v)$,
+  choose $v \in \argmax_{x \in V} r(x) / d(x)$ and replace $(s, r)$ by
+  $\mathrm{Update}_v(s, r)$.
+  \item[Output:] $s$ and $r$.
+\end{description}
+\end{algorithm}
+
+\begin{theorem}\label{L25:thm:terminates}
+$\mathrm{ApproxPainting}(u, \alpha, \varepsilon)$ terminates after at most
+$1 / (\varepsilon \alpha)$ iterations of the loop.
+\end{theorem}
+
+\begin{proof}
+\added{An update keeps $s, r \ge 0$ and preserves the total paint
+$\norm{s}_1 + \norm{r}_1$, which is $1$ at the start: it moves
+$\alpha r(v)$ to dry paint and $(1 - \alpha) r(v)$ in equal shares to the
+$d(v)$ neighbors of $v$. Each iteration updates a vertex $v$ with
+$r(v) \ge \varepsilon d(v) \ge \varepsilon$, so it increases $\norm{s}_1$
+by $\alpha r(v) \ge \alpha \varepsilon$. Since $\norm{s}_1 \le 1$
+throughout, there are at most $1 / (\varepsilon \alpha)$ iterations.}
+\end{proof}
+
+\subsection{Understanding the stationary \texorpdfstring{$P_v$}{Pv} for walks
+with resets from \texorpdfstring{$v$}{v}}\label{L25:sec:understanding}
+
+From now on, the reset distribution is a single vertex $u \in V$; we
+identify $u$ with $\chi_u$ and write $P_u$ for its stationary vector.
+
+\begin{definition}\label{L25:def:sweep}
+Let $g_u(v) \coloneqq P_u(v) / d(v)$ for $v \in V$. Order the vertices as
+$v_1, \dots, v_n$ so that $g_u(v_1) \ge g_u(v_2) \ge \dots \ge g_u(v_n)$,
+with ties broken arbitrarily, and let
+$S_k \coloneqq \{ v_1, \dots, v_k \}$ for $1 \le k \le n$. The sets $S_k$
+are the \emph{sweep sets} of $P_u$.
+\end{definition}
+
+We write $P_i = P_u(v_i)$ and $g(i) = g_u(v_i)$ when $u$ is fixed. The
+stationary $P_u$ carries two kinds of flow:
+\begin{enumerate}
+  \item the \emph{reset-flow}, which carries probability back to $u$;
+  \item the \emph{graph-flow}, which moves probability along the edges of
+  $G$.
+\end{enumerate}
+Together they form a circulation (\cref{L25:lem:circulation} below).
+
+\subsection{The stationary as a flow (circulation)}\label{L25:sec:flow}
+
+Consider one step of the walk with resets started from $P_u$. The mass
+$(1 - \alpha) P_i$ leaves $v_i$ along edges, a fraction $A_{ij} / d(i)$ of
+it along each edge $(i, j)$, so $(1 - \alpha) A_{ij}\, g(i)$ moves from
+$v_i$ to $v_j$. Thus, up to the factor $1 - \alpha$, $g(i)$ is the
+probability of leaving $v_i$ on a fixed edge of unit weight out of $v_i$.
+The net probability that moves along the edge $(i, j) \in E$ from $v_i$ to
+$v_j$ is
+\[
+  f_{ij} = (1 - \alpha) A_{ij} \bigl[ g(i) - g(j) \bigr] ,
+\]
+which for unit weights is $(1 - \alpha) \bigl[ g(i) - g(j) \bigr]$. We
+view $f$ as a graph-flow on the edges. The reset-flow moves the mass
+$\alpha P_i$ from each $v_i$ to $u$.
+
+\begin{lemma}\label{L25:lem:circulation}
+Let $u \in V$. \added{Then $\one^{\top} P_u = 1$.} The graph-flow and the
+reset-flow form a circulation: for every vertex $v_i \ne u$, the net
+graph-flow into $v_i$ equals the reset-flow $\alpha P_i$ out of $v_i$, and
+the net graph-flow out of $u$ equals the total reset-flow
+$\alpha \sum_{v_j \ne u} P_j$ into $u$.
+\end{lemma}
+
+\begin{proof}
+\added{Since the columns of $W$ sum to $1$, multiplying
+\eqref{L25:eq:stationary} by $\one^{\top}$ gives
+$\one^{\top} P_u = \alpha + (1 - \alpha) \one^{\top} P_u$, so
+$\one^{\top} P_u = 1$. Since $D g = P_u$ and $A g = A D^{-1} P_u = W P_u$,
+the net graph-flow out of $v_i$ is
+\[
+  \sum_j (1 - \alpha) A_{ij} \bigl[ g(i) - g(j) \bigr]
+  = (1 - \alpha) \bigl[ d(i) g(i) - (A g)_i \bigr]
+  = (1 - \alpha) \bigl[ P_i - (W P_u)_i \bigr]
+  = \alpha \chi_u(v_i) - \alpha P_i ,
+\]
+where the last step uses $(1 - \alpha)(W P_u)_i
+= P_i - \alpha \chi_u(v_i)$, by \eqref{L25:eq:stationary}. For
+$v_i \ne u$ this is $-\alpha P_i$. For $v_i = u$ it is
+$\alpha (1 - P_u(u)) = \alpha \sum_{v_j \ne u} P_j$, since
+$\one^{\top} P_u = 1$.}
+\end{proof}
+
+Since $g(i) \ge g(j)$ for $i \le j$, every edge carries its graph-flow from
+left to right in the order $v_1, \dots, v_n$, that is, $f_{ij} \ge 0$ for
+$i < j$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    v/.style={circle,draw,inner sep=1.3pt}]
+  \foreach \i in {0,...,4} \node[v] (a\i) at (0.9*\i,0) {};
+  \node[below] at (0,-0.1) {$v_1$};
+  \draw[->] (a0) to[bend left=50] (a2);
+  \draw[->] (a2) to[bend left=50] (a3);
+  \draw[->] (a3) to[bend left=50] (a4);
+  \node at (4.6,0) {$\cdots$};
+  \draw (5.1,0) -- (5.9,0);
+  \node[v] (vn) at (6.6,0) {};
+  \node[below] at (6.6,-0.1) {$v_n$};
+\end{tikzpicture}
+\end{center}
+Since graph-flow and reset-flow together form a circulation, the
+reset-flow should run from right to left. The next claim makes this
+precise.
+
+\begin{claim}\label{L25:claim:v1}
+\added{For every $v \ne u$ we have $g_u(u) > g_u(v)$.} Hence $v_1$ is the
+reset vertex $u$.
+\end{claim}
+
+\begin{proof}
+Let $v$ maximize $g_u$ over $V$. Every edge at $v$ carries its graph-flow
+out of $v$, or none, so the net graph-flow into $v$ is at most $0$.
+\added{Suppose that $v \ne u$. By \cref{L25:lem:circulation}, the net
+graph-flow into $v$ equals $\alpha P_u(v)$. Since $P_u \ge 0$ and
+$W \ge 0$, \eqref{L25:eq:stationary} gives $P_u \ge \alpha \chi_u$, so
+$P_u(v) = d(v) g_u(v) \ge d(v) g_u(u) \ge \alpha d(v) / d(u) > 0$, a
+contradiction.} Thus every vertex at which $g_u$ is maximal is the reset
+vertex, and $v_1 = u$.
+\end{proof}
+
+In particular, $P_1 = P_u(u) \ge \alpha$. For $1 \le k < n$, let $f_k$ be
+the graph-flow crossing from $S_k$ to $V \setminus S_k$, just after $v_k$
+in the order:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,
+    v/.style={circle,draw,fill=white,inner sep=1.3pt}]
+  \draw (0,0) -- (8,0);
+  \foreach \x in {0,0.7,1.6,2.6,3.5,4.6,5.5,6.6,8} \node[v] at (\x,0) {};
+  \node[below] at (0,-0.15) {$v_1$};
+  \node[below] at (3.5,-0.15) {$v_k$};
+  \node[below] at (8,-0.15) {$v_n$};
+  \draw[densely dotted] (4.0,-0.9) -- (4.0,1.6);
+  \draw[->] (1.6,0.12) .. controls (2.6,1.4) and (4.6,1.4) .. (5.5,0.15);
+  \draw[->] (2.6,0.12) .. controls (3.3,1.1) and (5.8,1.1) .. (6.6,0.15);
+  \draw[->] (3.5,0.12) .. controls (3.8,0.5) and (4.2,0.5) .. (4.6,0.15);
+  \draw[gray,dashed,->] (8,0.15) .. controls (6.5,2.2) and (2,2.2) .. (0.1,0.25);
+  \draw[gray,dashed,->] (6.6,0.15) .. controls (5.5,1.9) and (2,1.9) .. (0.2,0.3);
+  \draw[gray,dashed,->] (5.5,0.15) .. controls (4.5,1.7) and (2,1.7) .. (0.3,0.35);
+  \node[gray,right] at (8.1,1.0) {reset-flow (dashed)};
+  \draw[gray,->] (8.15,1.0) -- (7.6,0.8);
+\end{tikzpicture}
+\end{center}
+Every edge from $S_k$ to $V \setminus S_k$ carries flow out of $S_k$, and
+reset-flow enters $S_k$ exactly from $v_{k+1}, \dots, v_n$, since
+$u = v_1 \in S_k$. Summing \cref{L25:lem:circulation} over the vertices of
+$S_k$ therefore gives
+\begin{equation}\label{L25:eq:fk}
+  f_k = \text{reset-flow from } v_{k+1}, \dots, v_n \text{ to } v_1
+  = \alpha (P_{k+1} + \dots + P_n) .
+\end{equation}
+
+\subsection{Main theorem}\label{L25:sec:main}
+
+In words: if $C \subseteq V$ has low conductance and we run LPR from a
+random vertex $u \in C$, chosen by degree, \added{with a reset probability
+$\alpha \ge 20\, \Phi(C)$,} then with probability at least $1/2$ one of the
+sweep sets $S_k$ has low conductance\added{, namely
+$O\bigl( \sqrt{\alpha \log d(C)} \bigr)$}.
+
+\begin{theorem}[Andersen--Chung--Lang~{\cite[Theorem~5.3]{andersen2007using}}]\label{L25:thm:main}
+\added{Suppose that $G$ has unit weights.} Let $\emptyset \ne C \subseteq V$
+with $d(C) \le d(V) / 2$ and $\Phi(C) \le \phi$, where
+\added{$0 < \phi < 1/20$}, and let \added{$\alpha = 20 \phi$}. Choose
+$u \in C$ at random with $\Pr[u = v] = d(v) / d(C)$ for $v \in C$, and let
+$S_1, \dots, S_n$ be the sweep sets of $P_u$. Then with probability at
+least $1/2$ there is a $k < n$ such that
+\[
+  \Phi(S_k) \added{{} < \sqrt{30 \alpha \ln\bigl( 10 \sqrt{d(C)} \bigr)}
+  = \sqrt{600 \phi \ln\bigl( 10 \sqrt{d(C)} \bigr)}} .
+\]
+In particular, \added{$\Phi(S_k) = O\bigl( \sqrt{\phi \log d(C)} \bigr)$,
+and since $d(C) \le d(V)/2 = m$,} $\Phi(S_k) = O\bigl( \sqrt{\phi \log m}
+\bigr)$, with absolute constants in the $O(\cdot)$.
+\end{theorem}
+
+\begin{proof}
+\added{We derive the theorem from two results of Andersen, Chung and Lang,
+which we state without proof; the derivation follows their proof
+of~\cite[Theorem~5.3]{andersen2007using}. They work with graphs with unit
+weights and with the lazy walk. For a teleport probability
+$0 < \alpha' \le 1$, their PageRank vector of $u$ is the unique solution
+$p = \mathrm{pr}_{\alpha'}(\chi_u)$ of
+$p = \alpha' \chi_u + (1 - \alpha') \hat{W} p$ (they write vectors as
+rows), that is, $\mathrm{pr}_{\alpha'}(\chi_u) = s^{\infty}(\text{lazy},
+\alpha')$ with reset distribution $\chi_u$. Their sweep sets of $p$ are
+the sets $\{ v_1, \dots, v_j \}$ for an ordering
+$v_1, \dots, v_N$ of the $N$ vertices with $p(v) > 0$ in which $p(v)/d(v)$
+does not increase. The two results are the following.
+\begin{enumerate}
+  \item[(a)] \cite[Theorem~5.1]{andersen2007using} For every
+  $\emptyset \ne C \subsetneq V$ and $0 < \alpha' \le 1$ there is a set
+  $C' \subseteq C$ with $d(C') \ge d(C)/2$ such that
+  $\mathrm{pr}_{\alpha'}(\chi_v)(C) \ge 1 - \Phi(C)/\alpha'$ for every
+  $v \in C'$.
+  \item[(b)] \cite[Theorem~4.1]{andersen2007using} If $v \in V$,
+  $S \subseteq V$ and $\delta > 0$ satisfy
+  $\mathrm{pr}_{\alpha'}(\chi_v)(S) - d(S)/d(V) > \delta$, then some sweep
+  set $S' \ne V$ of $\mathrm{pr}_{\alpha'}(\chi_v)$ has
+  \[
+    \Phi(S') < \sqrt{\frac{12 \alpha' \ln\bigl( 4 \sqrt{d(S)} / \delta
+    \bigr)}{\delta}} .
+  \]
+  They write $\log$; their proof goes through with the natural
+  logarithm, since $(1 - x)^t \le e^{-tx}$, and since
+  $\ln\bigl( 4 \sqrt{d(S)} / \delta \bigr) > \ln 4 > 1$, which their
+  rounding of the number of steps to an integer needs (here $\delta < 1$
+  and $d(S) \ge 1$). They state the bound for the least
+  conductance of a sweep set, and their proof (of their Theorem~4.5)
+  never uses a conductance of the sweep set $V$, so the set it finds is
+  not $V$.
+\end{enumerate}
+Let $\alpha' = \alpha / (2 - \alpha)$. Then
+$2 \alpha' / (1 + \alpha') = \alpha$, so
+$P_u = s^{\infty}(\text{eager}, \alpha) = s^{\infty}(\text{lazy}, \alpha')
+= \mathrm{pr}_{\alpha'}(\chi_u)$ by \cref{L25:claim:lazy}. The vertices
+with $P_u(v) > 0$ come first in the order of \cref{L25:def:sweep}, so the
+sweep sets of $\mathrm{pr}_{\alpha'}(\chi_u)$ in their sense are among
+$S_1, \dots, S_n$. Since $0 < \alpha < 1$, we have
+$\alpha / 2 < \alpha' < \alpha$, and therefore
+$\Phi(C) \le \phi = \alpha / 20 < \alpha' / 10$. This is where the reset
+probability must be a large multiple of $\Phi(C)$: it makes most of the
+paint dry inside $C$.
+
+Let $C'$ be the set of (a) for $C$ and $\alpha'$. Then
+$\Pr[u \in C'] = d(C') / d(C) \ge 1/2$. Fix $u \in C'$. By (a),
+$P_u(C) \ge 1 - \Phi(C) / \alpha' > 9/10$, and $d(C) / d(V) \le 1/2$, so
+$P_u(C) - d(C)/d(V) > 2/5$. By (b) with $v = u$, $S = C$ and
+$\delta = 2/5$, some $S_k \ne V$, that is, some $k < n$, has
+\[
+  \Phi(S_k) < \sqrt{30 \alpha' \ln\bigl( 10 \sqrt{d(C)} \bigr)}
+  < \sqrt{30 \alpha \ln\bigl( 10 \sqrt{d(C)} \bigr)}
+  = \sqrt{600 \phi \ln\bigl( 10 \sqrt{d(C)} \bigr)} .
+\]
+
+Finally, $d(C) \ge 2$. If no edge leaves $C$, then a vertex of $C$ and a
+neighbor of it, two distinct vertices of degree at least $1$, both lie in
+$C$. Otherwise $w(\partial C) \ge 1$, and since
+$d(C) \le d(V \setminus C)$, we have
+$d(C) = w(\partial C) / \Phi(C) \ge 1/\phi > 20$. Hence
+$\ln\bigl( 10 \sqrt{d(C)} \bigr) = \ln 10 + \tfrac12 \ln d(C)
+\le 4 \ln d(C)$, because $\ln 10 < 3.4 \ln 2$, and
+$\Phi(S_k) < \sqrt{2400\, \phi \ln d(C)}$. Since
+$d(C) \le d(V)/2 = m$, also $\Phi(S_k) < \sqrt{2400\, \phi \ln m}$.}
+\end{proof}
+
+\begin{remark}\label{L25:rem:approx}
+\added{Up to the constant, the bound of \cref{L25:thm:main} also holds
+for the approximation computed by $\mathrm{ApproxPainting}$
+(\cref{L25:alg:approxpainting}). Let $G$, $C$, $\phi$, $\alpha$ and $u$
+be as in \cref{L25:thm:main}, let $\alpha' = \alpha / (2 - \alpha)$ as in
+the proof, let
+$\varepsilon = 1 / (10\, d(C))$, and let $(s, r)$ be the output of
+$\mathrm{ApproxPainting}(u, \alpha, \varepsilon)$. By \cref{L25:lem:push},
+$s + \alpha \bigl( I - (1 - \alpha) W \bigr)^{-1} r = P_u$, so
+$s = \alpha \bigl( I - (1 - \alpha) W \bigr)^{-1} (\chi_u - r)$, and the
+loop has stopped, so $0 \le r(v) < \varepsilon\, d(v)$ for every $v$. The
+computation in the proof of \cref{L25:claim:lazy} holds for every vector
+in place of $u$, so $s = \alpha' \bigl( I - (1 - \alpha') \hat{W}
+\bigr)^{-1} (\chi_u - r)$: in the words of Andersen, Chung and Lang, $s$
+is an $\varepsilon$-approximate PageRank vector for
+$\mathrm{pr}_{\alpha'}(\chi_u)$. Their Theorem~5.3~\cite{andersen2007using}
+assumes $\Phi(C) \le \alpha'/10$, $d(C) \le \frac23 d(V)$,
+$\varepsilon \le 1/(10\, d(C))$ and $u \in C'$, which hold with
+probability at least $1/2$, and then gives a sweep set of $s$ other than
+$V$, ordered by $s(v)/d(v)$ as in \cref{L25:def:sweep}, with conductance
+$O\bigl( \sqrt{\alpha' \log d(C)} \bigr)
+= O\bigl( \sqrt{\phi \log d(C)} \bigr)$. By \cref{L25:thm:terminates},
+$\mathrm{ApproxPainting}$ performs at most
+$1 / (\varepsilon \alpha) = d(C) / (2 \phi)$ updates, a number that does
+not depend on $n$.}
+\end{remark}
+
+\begin{remark}\label{L25:rem:volume}
+\added{\Cref{L25:thm:main} bounds the conductance of $S_k$, not how much
+of $S_k$ lies inside $C$. About $C$, its proof gives a statement on
+PageRank mass: $P_u(C) > 9/10$ for every $u \in C'$. A bound on volume is
+known for a different rule for choosing the sweep set. Andersen and
+Chung~\cite[Theorem~3]{andersen2007detecting} work with unit weights and
+the eager walk. They fix a target conductance $0 < \theta < 1/3$ and set
+$\alpha = \theta^2 / (8 H(2m))$, where
+$H(2m) = \sum_{j=1}^{2m} 1/j$. Their algorithm Local Partition computes
+an approximation $p$ of $P_u$ and returns a sweep set of $p$ at which the
+ratios $p(v)/d(v)$ drop sharply. Suppose that $d(C) \le d(V)/2$, that
+$\Phi(C) \le \alpha / (80 H(2m))$, that $u$ lies in a certain subset of
+$C$ that holds at least half of $d(C)$, and that the algorithm is given the
+target volume $d(V)$. Then it returns a set $S$ with $\Phi(S) \le 3 \theta$
+and $d(S \cap C) \ge \frac{9}{10}\, d(S)$. For the same $\alpha$, this
+hypothesis on $\Phi(C)$ is stronger than the hypothesis
+$\Phi(C) \le \alpha / 20$ of \cref{L25:thm:main} by the factor
+$4 H(2m)$.}
+\end{remark}
+
+\subsection{Analyzing LPR using Cheeger's inequality}\label{L25:sec:cheeger}
+
+We try to analyze LPR with the tools of Cheeger's inequality
+(\cref{ch:L12}). Assume that we know the stationary vector $P = P_u$
+exactly. By \cref{L25:thm:stationary}, $P$ is the unique vector with
+\[
+  \bigl( I - (1 - \alpha) W \bigr) P = \alpha u .
+\]
+We want the values $g_i = P_i / d_i$, that is, $g = D^{-1} P$, or
+$P = D g$. Since $W D = A$, the vector $g$ is the unique solution of
+\[
+  \bigl( D - (1 - \alpha) A \bigr) g = \alpha u .
+\]
+Let $L = D - A$. Then $D - (1 - \alpha) A = \alpha D + (1 - \alpha) L$, so
+\[
+  \bigl( \alpha D + (1 - \alpha) L \bigr) g = \alpha u , \qquad
+  \Bigl( \frac{\alpha}{1 - \alpha}\, D + L \Bigr) g
+  = \frac{\alpha}{1 - \alpha}\, u .
+\]
+With $\beta = \alpha / (1 - \alpha)$, this reads
+\[
+  (\beta D + L) g = \beta u .
+\]
+We can view $\beta D$ as wires to a ground node.
+
+\begin{definition}\label{L25:def:grounded}
+Let $G_{\beta}$ be the graph $G$ together with a ground vertex $v_{n+1}$
+that is joined to each $v_i \in V$ by an edge of weight $\beta d_i$. Its
+Laplacian $\bar{L} = \bar{L}_{\beta}$ is \added{$L + \beta D$ with an
+added row and column}:
+\[
+  \bar{L}_{\beta} =
+  \added{\begin{pmatrix} L + \beta D & -\beta d \\
+  -\beta d^{\top} & \beta d(V) \end{pmatrix}} ,
+\]
+where $d = D \one$ is the vector of degrees.
+\end{definition}
+
+Let $\bar{g} = (g; 0)$ and $\bar{u} = (u; -1)$ in $\R^{n+1}$. Then
+\[
+  \bar{L} \bar{g} = \beta \bar{u} , \qquad \bar{g}_{n+1} = 0 :
+\]
+the first $n$ rows are $(L + \beta D) g = \beta u$, and the last row is
+$-\beta d^{\top} g = -\beta \one^{\top} P = -\beta$, \added{because
+$\one^{\top} P = 1$ by \cref{L25:lem:circulation}}.
+
+We are only interested in sweep cuts, which depend only on the order of the
+values of $g$, so we can let $\bar{g}_{n+1}$ float. \added{The graph
+$G_{\beta}$ is connected, since every $v_i$ is joined to $v_{n+1}$, so by
+\cref{L02:thm:kernel} the solutions of $\bar{L} x = \beta \bar{u}$ are the
+vectors $\bar{g} + c \one$ with $c \in \R$, and all of them give the same
+sweep sets.} Since $\bar{u} \perp \one$, we may therefore take
+\[
+  \bar{g} = \beta \bar{L}^{\dagger} \bar{u}
+  = \beta \bar{L}^{\dagger}
+  \begin{pmatrix} 1 \\ 0 \\ \vdots \\ 0 \\ -1 \end{pmatrix} ,
+\]
+where the second form uses $u = v_1$ (\cref{L25:claim:v1}). In electrical
+terms, a current $\beta$ enters $G_{\beta}$ at $v_1$ and leaves at the
+ground $v_{n+1}$:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,gray!70!black]
+  \draw (0,0) ellipse (2.6 and 1.4);
+  \node[right] at (2.65,0.3) {$\equiv G_{\beta}$};
+  \fill (-2.0,0.45) circle (1.5pt);
+  \node[below] at (-2.0,0.4) {$v_1$};
+  \draw[->] (-2.0,1.9) -- (-2.0,0.55);
+  \node[left] at (-2.0,1.8) {$\beta$};
+  \draw (-0.2,1.6) .. controls (0.2,0.5) and (-0.1,-0.5) .. (-0.6,-1.2);
+  \foreach \t in {0.3,0.45,0.6,0.75}
+    \draw[shift={(-0.25+0.1*\t,1.6-2.6*\t)}] (-0.15,-0.05) -- (0.15,0.05);
+  \node at (-0.7,0.9) {$S$};
+  \node at (0.5,0.9) {$\bar{S}$};
+  \fill (0.3,-2.6) circle (1.5pt);
+  \node[below right] at (0.3,-2.6) {$v_{n+1}$};
+  \draw[->] (-1.6,-0.2) .. controls (-1.4,-1.5) and (-0.5,-2.2) .. (0.25,-2.55);
+  \draw[->] (-0.9,0.2) .. controls (-0.6,-1.2) and (0,-2.0) .. (0.28,-2.5);
+  \draw[->] (0.6,-0.3) .. controls (0.6,-1.4) and (0.4,-2.1) .. (0.32,-2.5);
+  \draw[->] (1.5,0.0) .. controls (1.4,-1.5) and (0.8,-2.2) .. (0.38,-2.55);
+  \node[right] at (1.4,-1.9) {weight $\beta d_i$};
+\end{tikzpicture}
+\end{center}
+
+Next we consider a Rayleigh quotient. Fix $\emptyset \ne S \subsetneq V$,
+let $\bar{S} = V \setminus S$, and define $f \in \R^{n+1}$ by
+\[
+  f(x) =
+  \begin{cases}
+    a & \text{if } x \in S , \\
+    -b & \text{if } x \in \bar{S} , \\
+    0 & \text{if } x = v_{n+1} ,
+  \end{cases}
+  \qquad a = \vol(\bar{S}) , \quad b = \vol(S) .
+\]
+We also write $D$ for the degree matrix of $G$ extended by $0$ at
+$v_{n+1}$. When $S$ plays the role of $C$ in \cref{L25:thm:main}, we have
+\added{$\vol(S) \le \vol(\bar{S})$} and
+$w(\partial S) / \vol(S) \le \phi$.
+
+\begin{claim}\label{L25:claim:rq}
+If \added{$\vol(S) \le \vol(\bar{S})$} and
+$w(\partial S) / \vol(S) \le \phi$, then
+\[
+  \frac{f^{\top} \bar{L} f}{f^{\top} D f}
+  \added{{}= \frac{w(\partial S) \vol(V)}{\vol(S) \vol(\bar{S})} + \beta}
+  \le 2 \phi \added{{} + \beta} .
+\]
+\end{claim}
+
+\begin{proof}
+\added{The edges of $G_{\beta}$ are the edges of $G$ and the wires to
+$v_{n+1}$. An edge of $G$ inside $S$ or inside $\bar{S}$ contributes $0$ to
+the quadratic form $f^{\top} \bar{L} f$ (\cref{L02:lem:quadform}), an edge
+$e \in \partial S$ contributes $w_e (a + b)^2 = w_e \vol(V)^2$, and the
+wire at $v_i$ contributes $\beta d_i f(v_i)^2$. Hence
+\[
+  \begin{aligned}
+  f^{\top} \bar{L} f
+  &= w(\partial S) \vol(V)^2
+     + \beta \bigl( \vol(S)\, a^2 + \vol(\bar{S})\, b^2 \bigr) \\
+  &= w(\partial S) \vol(V)^2
+     + \beta \vol(S) \vol(\bar{S}) \vol(V) , \\
+  f^{\top} D f
+  &= \vol(S)\, a^2 + \vol(\bar{S})\, b^2
+   = \vol(S) \vol(\bar{S}) \vol(V) .
+  \end{aligned}
+\]
+Dividing gives the equality. Since $\vol(S) \le \vol(\bar{S})$, we
+have $\vol(V) \le 2 \vol(\bar{S})$, so the first term is at most
+$2 w(\partial S) / \vol(S) \le 2 \phi$.}
+\end{proof}
+
+\begin{remark}
+\added{If $\alpha \le 1/2$, then $\beta = \alpha / (1 - \alpha) \le 2 \alpha$,
+so the bound $2 \phi + \beta$ of \cref{L25:claim:rq} is $O(\phi)$ whenever
+$\alpha = O(\phi)$.}
+\end{remark}

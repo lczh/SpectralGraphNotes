@@ -1,0 +1,310 @@
+\section{Guest: Graph Neural Network Models (GCN)}\label{ch:L33}
+\chaptersource{Lecture of April 24, 2020, the third of three guest lectures
+by Zico Kolter. Transcribed from his handwritten notes.}
+
+This last guest lecture combines the neural networks of \cref{ch:L31} with
+the graphs of \cref{ch:L32}. We write a neural network so that it
+processes all the nodes of a graph at once, and we obtain the graph
+convolutional network (GCN) by mixing, in every layer, the vectors at each
+node with those at its neighbors. We then explain the name: graph
+convolutions are defined through the eigenvectors of the normalized
+Laplacian, and their polynomial approximation, due to Defferrard, Bresson
+and Vandergheynst, and its first-order simplification, due to Kipf and
+Welling, lead back to the GCN layer. The lecture ends with two
+experiments, one with random weights and one on molecules.
+
+\subsection{Graph neural networks}
+
+A graph neural network has two ingredients: it is a neural network, and
+it uses the graph structure. The main example is the graph convolutional
+network.
+
+As a first step, we write the two-layer network of \cref{ch:L31} for all
+the examples at once. For one example, $h_\theta(x^{(i)})$ is a scalar and
+$\sigma$ acts entrywise, so transposing gives
+\[
+  h_\theta(x^{(i)}) = W_2\, \sigma(W_1 x^{(i)} + b_1) + b_2
+  = \sigma\bigl(x^{(i)\top} W_1^{\top} + b_1^{\top}\bigr) W_2^{\top}
+    + b_2^{\top} .
+\]
+Stack the inputs as the rows of a matrix:
+\[
+  X =
+  \begin{bmatrix}
+    \text{---}\; x^{(1)\top} \;\text{---} \\
+    \text{---}\; x^{(2)\top} \;\text{---} \\
+    \vdots \\
+    \text{---}\; x^{(m)\top} \;\text{---}
+  \end{bmatrix}
+  \in \R^{m \times n} .
+\]
+From here on, $W_1, W_2, b_1, b_2$ stand for the transposes
+$W_1^{\top}, W_2^{\top}, b_1^{\top}, b_2^{\top}$ of the parameters of
+\cref{ch:L31}, so that the $b_i$ are row vectors. Adding a row vector $b$
+to a matrix with $m$ rows means adding it to every row, that is, adding
+$\one b$ with $\one \in \R^m$. Then
+\[
+  h_\theta(X) \coloneqq
+  \begin{bmatrix}
+    h_\theta(x^{(1)}) \\ h_\theta(x^{(2)}) \\ \vdots \\ h_\theta(x^{(m)})
+  \end{bmatrix}
+  = \sigma(X W_1 + b_1) W_2 + b_2 .
+\]
+Layer by layer, the network computes $Z_1 = X$ and
+\[
+  Z_{i+1} = \sigma(Z_i W_i + b_i) .
+\]
+Row $j$ of $Z_{i+1}$ depends only on row $j$ of $Z_i$, so each example is
+still predicted independently of the others.
+
+\subsubsection{Graph convolutional network (GCN)}
+
+The \emph{graph convolutional network} replaces this layer by
+\[
+  Z_{i+1} = \sigma\bigl( \tilde{D}^{-1/2} \tilde{A} \tilde{D}^{-1/2}
+    Z_i W_i \added{+ b_i} \bigr) ,
+\]
+where
+\[
+  \tilde{A} = A + I , \qquad
+  \tilde{D}_{ii} = \sum_j \tilde{A}_{ij} \quad (\text{so } \tilde{D} = D + I),
+  \qquad
+  Z_i =
+  \begin{bmatrix}
+    \text{---}\; z_i^{(1)\top} \;\text{---} \\
+    \vdots \\
+    \text{---}\; z_i^{(m)\top} \;\text{---}
+  \end{bmatrix} .
+\]
+Thus $\tilde{A}$ is the adjacency matrix of $G$ with a self-loop added at
+every vertex, $\tilde{D}$ is its diagonal matrix of degrees, and row $j$
+of $Z_i$ is the vector of layer $i$ at node $j$. We have $Z_1 = X$, and
+$Z_2$ is a nonlinear transform of a mixing in $G$ of linear transforms of
+the rows of $Z_1$: row $j$ of
+$\tilde{D}^{-1/2} \tilde{A} \tilde{D}^{-1/2} Z_1 W_1$ is a combination of
+the rows of $Z_1 W_1$ at $j$ and at the neighbors of $j$.
+
+A graph neural network is a different kind of map from a normal neural
+network:
+\begin{align*}
+  h_\theta &\colon \R^n \to \R && \text{(normal ML)}, \\
+  h_\theta &\colon \R^{m \times n} \to \R^m && \text{(graph neural network)},
+\end{align*}
+where the input in $\R^{m \times n}$ is the matrix $X$, and the output
+gives one prediction $h_\theta(X)_i$ per node. In the semi-supervised
+setting of \cref{ch:L32}, we solve
+\[
+  \operatorname*{minimize}_{\theta} \;
+  \frac{1}{\abs{\mathcal{Y}}} \sum_{i \in \mathcal{Y}}
+  \ell\bigl(h_\theta(X)_i, y^{(i)}\bigr) ,
+\]
+where $h_\theta$ is defined as follows.
+
+\begin{definition}\label{L33:def:gcn}
+Let $\tilde{P} \coloneqq \tilde{D}^{-1/2} \tilde{A} \tilde{D}^{-1/2}$. A
+\emph{graph convolutional network} with $k \ge 2$ layers computes
+\[
+  Z_1 = X , \qquad
+  Z_{i+1} = \sigma\bigl( \tilde{P} Z_i W_i + \added{\one b_i} \bigr)
+  \quad \text{for } \added{i = 1, \dots, k - 1} , \qquad
+  h_\theta(X) = Z_{k+1} \added{= Z_k W_k + \one b_k} ,
+\]
+with $W_i \in \R^{d_i \times d_{i+1}}$ and $b_i \in \R^{1 \times d_{i+1}}$,
+where $d_1 = n$ and $d_{k+1} = 1$; the parameters $\theta$ are all the
+$W_i$ and $b_i$. \added{The last layer is a linear readout, without
+$\tilde{P}$ and $\sigma$.}
+\end{definition}
+
+\begin{example}[Two-layer GCN]\label{L33:ex:twolayer}
+The two-layer GCN is
+\[
+  h_\theta(X) = \sigma\bigl( \tilde{P} \sigma(\tilde{P} X W_1 + b_1) W_2
+    + b_2 \bigr) W_3 + b_3 ,
+\]
+\added{the case $k = 3$ of Definition~\ref{L33:def:gcn}: two graph convolutional
+layers followed by a linear readout.} Compare a \emph{normal} two-layer
+neural network:
+\[
+  h_\theta(X) = \sigma\bigl( \sigma(X W_1 + b_1) W_2 + b_2 \bigr) W_3 + b_3 .
+\]
+\end{example}
+
+\begin{example}[Extreme cases]\label{L33:ex:extreme}
+\leavevmode
+\begin{enumerate}
+  \item If $\tilde{A} = I$, that is, $G$ has no edges (recall
+  $\tilde{A} = A + I$), then $\tilde{D} = I$ and $\tilde{P} = I$, and the
+  GCN reduces to a normal neural network.
+  \item If $G$ is fully connected, with $\tilde{A} = \one \one^{\top}$,
+  then $\tilde{D} = m I$ and $\tilde{P} = \frac{1}{m} \one \one^{\top}$.
+  In the product $\tilde{P} X W_1$, every row of $\tilde{P} X$ equals
+  $\bar{x}^{\top}$, where $\bar{x} = \frac{1}{m} \sum_{i} x^{(i)}$ is the
+  average input. \added{Since $\tilde{P} \one = \one$, a matrix whose rows
+  are all equal keeps this property in every later layer.} Hence we get a
+  normal neural network applied just to the average value $\bar{x}$ of the
+  $x^{(i)}$, and every node receives the same prediction.
+\end{enumerate}
+\end{example}
+
+\subsubsection{Graph convolutions}
+
+The name comes from the convolution of signals. Let
+$\omega = e^{2 \pi \sqrt{-1} / m}$, and index the entries of vectors in
+$\R^m$ by $0, \dots, m - 1$. The (cyclic) \emph{convolution} of
+$x, y \in \R^m$ is $(x * y)_j = \sum_{l=0}^{m-1} x_l\, y_{(j - l) \bmod m}$,
+and the discrete Fourier transform is
+$\mathrm{FFT}(x)_j = \sum_{l=0}^{m-1} \omega^{-jl} x_l$. By the
+convolution theorem, which we use without proof,
+\[
+  x * y = \mathrm{FFT}^{-1}\bigl(\mathrm{FFT}(x) \cdot \mathrm{FFT}(y)\bigr)
+  = \added{\sqrt{m}\, U\bigl( (U^{*} x) \circ (U^{*} y) \bigr)} ,
+\]
+where the product of transforms and $\circ$ are entrywise, \added{$U$ is
+the unitary Fourier basis, $U_{jl} = \omega^{jl} / \sqrt{m}$ (complex
+exponentials, that is, sines and cosines), and $U^{*}$ is its conjugate
+transpose. The second equality holds because $\mathrm{FFT}(x) = \sqrt{m}\,
+U^{*} x$ and $\mathrm{FFT}^{-1}(z) = U z / \sqrt{m}$.}
+
+On a graph, the eigenvectors of the normalized Laplacian
+$L = I - D^{-1/2} A D^{-1/2}$ of \cref{ch:L32} take the place of the
+Fourier basis. Let $L = U \Lambda U^{\top}$ with $U$ orthogonal and
+$\Lambda$ diagonal, and define, for $x, y \in \R^m$,
+\[
+  x *_G y \coloneqq U\bigl( (U^{\top} x) \circ (U^{\top} y) \bigr) .
+\]
+As a function of $x$,
+\[
+  x *_G y = U \underbrace{\diag(U^{\top} y)}_{\diag(\theta)} U^{\top} x .
+\]
+Replacing $\diag(U^{\top} y)$ by a diagonal matrix of parameters gives the
+filter
+\[
+  \mathrm{conv}(x; \theta) = U \diag(\theta)\, U^{\top} x , \qquad
+  \theta \in \R^m .
+\]
+It has $m$ parameters, and applying it costs $O(m^2)$ operations, two
+multiplications by dense $m \times m$ matrices.
+
+Defferrard, Bresson and Vandergheynst~\cite{defferrard2016convolutional}
+restrict the filter to a polynomial in $\Lambda$.
+
+\begin{definition}\label{L33:def:polyfilter}
+A \emph{polynomial filter} of degree $5$ takes
+\[
+  \diag(\theta) = \sum_{k=0}^{5} \tilde{\theta}_k \Lambda^k , \qquad
+  \tilde{\theta} \in \R^{\added{6}} .
+\]
+(In their work, Chebyshev polynomials of a shifted Laplacian take the
+place of the powers $\Lambda^k$.)
+\end{definition}
+
+Since $U \Lambda^k U^{\top} = L^k$,
+\[
+  U \diag(\theta)\, U^{\top} x = \sum_{k=0}^{5} \tilde{\theta}_k L^k x
+  = \tilde{\theta}_0 x + \tilde{\theta}_1 L x + \tilde{\theta}_2 L L x
+    + \cdots ,
+\]
+and the layer is
+\[
+  Z_{i+1} = \sigma\bigl( U \diag(\theta)\, U^{\top} Z_i W_i + b_i \bigr) .
+\]
+
+Kipf and Welling~\cite{kipf2017semi} keep only the terms of degree at
+most~$1$:
+\begin{align*}
+  U \diag(\theta)\, U^{\top} x
+  &= \sum_{k=0}^{1} \tilde{\theta}_k L^k x \\
+  &= (\tilde{\theta}_0 I + \tilde{\theta}_1 L)\, x \\
+  &= \bigl(\tilde{\theta}_0 I + \tilde{\theta}_1 I
+     - \tilde{\theta}_1 D^{-1/2} A D^{-1/2}\bigr)\, x \\
+  &= \bigl((\tilde{\theta}_0 \mathbin{\added{+}} \tilde{\theta}_1) I
+     + \theta_2 D^{-1/2} A D^{-1/2}\bigr)\, x \\
+  &= \added{\theta' \bigl(I + D^{-1/2} A D^{-1/2}\bigr)\, x} ,
+\end{align*}
+where \added{$\theta_2 \coloneqq -\tilde{\theta}_1$, and the last step
+takes one shared parameter
+$\theta' \coloneqq \tilde{\theta}_0 + \tilde{\theta}_1 = \theta_2$, that
+is, $\tilde{\theta}_0 = -2 \tilde{\theta}_1$}. Absorbing $\theta'$ into
+the weight matrix $W_i$, the layer applies
+$I + D^{-1/2} A D^{-1/2}$ to $Z_i W_i$. Finally, the identity is moved
+inside the normalization: \added{Kipf and Welling replace
+$I + D^{-1/2} A D^{-1/2}$, whose eigenvalues lie in $[0, 2]$, by
+$\tilde{D}^{-1/2} \tilde{A} \tilde{D}^{-1/2}$ with $\tilde{A} = A + I$
+(their renormalization trick), whose eigenvalues lie in $(-1, 1]$.} The
+layer becomes
+\[
+  Z_{i+1} = \sigma\bigl( \tilde{D}^{-1/2} \tilde{A} \tilde{D}^{-1/2}
+    Z_i W_i + b_i \bigr) ,
+\]
+the GCN layer of Definition~\ref{L33:def:gcn}.
+
+\subsection{Experiments}
+
+\begin{example}[Random weights]\label{L33:ex:random}
+Create a three-layer GCN with \emph{random weights}, hidden width $d$ and
+$W_3 \in \R^{d \times 2}$, so that it maps every node to a vector in
+$\R^2$, and run it on random inputs for some graph. The embeddings
+produced by the network are observed to cluster close neighborhoods in the
+graph.
+\end{example}
+
+\Cref{L33:fig:molecule} shows a molecule as a graph: the vertices are the
+atoms and the edges are the bonds,
+\[
+  V = \{\text{atoms}\} , \qquad E = \{\text{bonds}\} ,
+\]
+with an edge weight $w$ given by a distance (or by a charge, or by
+$1 / \text{charge}$). The input $x$ at a node is the atom type and the
+charge. This graph was not used in the experiment.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[thick,
+  atom/.style={circle, draw, minimum size=6mm, inner sep=0pt}]
+  \node[atom, label={above:$(H, x, y, z)$}] (h1) at (0,2) {};
+  \node[atom, label={right:$(O, x, y, z)$}] (o)  at (2.3,1.1) {};
+  \node[atom, label={below:$(H, x, y, z)$}] (h2) at (-0.2,-0.2) {};
+  \draw (h1) -- (o);
+  \draw[dashed] ([yshift=-2pt]h1.south east) -- ([yshift=-2pt]o.north west);
+  \draw (h2) -- (o);
+  \draw[dashed] ([yshift=2pt]h2.north east) -- ([yshift=2pt]o.west);
+  \draw[{Stealth}-{Stealth}] ([xshift=3pt,yshift=4pt]h1.east)
+    to[bend left=25] node[above right, font=\scriptsize] {distance}
+    ([xshift=2pt,yshift=4pt]o.north);
+  \draw[densely dotted, {Stealth}-{Stealth}] (h1.south) -- (h2.north)
+    node[midway, left, align=right, font=\scriptsize] {magnetic\\ force};
+  \draw ([shift={(158:0.62)}]o.center) arc[start angle=158, end angle=208,
+    radius=0.62];
+  \node[font=\small] at ([shift={(183:0.9)}]o.center) {$\alpha$};
+  \draw[-{Stealth}] (o.south) to[bend left=10] (1.6,-1.6)
+    node[below, align=center, font=\small] {$x = $ atom type,\\ charge};
+\end{tikzpicture}
+\caption{A molecule drawn as a graph. Each atom is labeled by its type and
+its coordinates.}
+\label{L33:fig:molecule}
+\end{figure}
+
+Instead, the experiment used a \emph{meta-graph} $G$ whose vertices are
+the atoms, the bonds and the triplets (\cref{L33:fig:metagraph}),
+\[
+  V = \{\text{atoms},\ \text{bonds},\ \text{triplets}\} ,
+\]
+with a distance $D_{ij}$ between its vertices that satisfies $D_{ij} = 0$
+when $i$ is an atom, $j$ is a bond, and the atom is part of the bond. This
+construction embeds all the information about atoms, bonds and triplets
+directly into the input $X$. The networks used had about $16$ layers with
+$600$ hidden units, on molecules with at most $29$ atoms.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[thick,
+  vtx/.style={circle, draw, minimum size=5mm, inner sep=0pt}]
+  \node[vtx] (t) at (0.6,1.6) {};
+  \node[vtx] (l) at (0,0) {};
+  \node[vtx] (r) at (2.2,0) {};
+  \draw (l) -- (r);
+  \draw[densely dashed] (t) -- (0.6,0);
+\end{tikzpicture}
+\caption{A sketch of the meta-graph construction.}
+\label{L33:fig:metagraph}
+\end{figure}

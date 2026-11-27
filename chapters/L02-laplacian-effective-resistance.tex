@@ -1,0 +1,582 @@
+\section{Graph Laplacian, Effective Resistance, Energy}\label{ch:L02}
+\chaptersource{Lecture of January 15, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture begins the study of a graph as a network of resistors. We
+motivate the model with a recommendation problem, recall the laws of
+electrical circuits, and define the effective resistance between two
+vertices. Computing effective resistances leads to the Laplacian $L$ of the
+graph, to harmonic functions and the maximum principle, and to the
+factorization $L = B C B^{\top}$ through the boundary operator $B$. We end
+by showing that the Laplacian of a connected graph has rank $n - 1$ and
+that its kernel is spanned by the all-ones vector; this guarantees that the
+linear systems we use to compute effective resistances have solutions.
+
+\subsection{Yet another way to search a graph}
+
+Depth-first search and breadth-first search are two systematic ways to
+explore a graph. A third way is a random walk, which at each step moves to
+a randomly chosen neighbor of the current vertex. We will show that random
+walks are intimately related to viewing the graph as a network of
+resistors. This connection lets us apply more mathematics to graphs:
+\begin{enumerate}
+  \item linear algebra: linear systems, eigenvalues and eigenvectors, and
+        numerical analysis;
+  \item matrix Chernoff bounds;
+  \item the physics of current and energy.
+\end{enumerate}
+
+\subsection{Resistive model of a graph and random walks}
+
+As motivation, consider making recommendations, as Netflix does. The data
+form a bipartite graph: viewers on one side, movies on the other, and an
+edge between a viewer and each movie the viewer has ranked, labeled by that
+ranking (\cref{L02:fig:netflix}). A higher ranking means a stronger
+preference. To decide whether to recommend a movie $M$ to a viewer $V$,
+we want a number $\operatorname{Score}(V, M)$ that is large when the
+recommendation is good.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,thick,
+    dot/.style={circle,fill,inner sep=1.4pt}]
+  \node at (0,0.6) {Viewers};
+  \node at (2.2,0.6) {Movies};
+  \node[dot] (v1) at (0,0) {};
+  \node[dot] (v2) at (0,-0.8) {};
+  \node[dot] (v3) at (0,-1.6) {};
+  \node[dot] (m1) at (2.2,0) {};
+  \node[dot] (m2) at (2.2,-0.8) {};
+  \node[dot] (m3) at (2.2,-1.6) {};
+  \draw (v1) -- (m2);
+  \draw (v2) -- (m1);
+  \draw (v2) -- (m2);
+  \draw (v2) -- (m3);
+  \draw (v3) -- (m3);
+  \draw[<-,thin] (1.55,-0.25) to[bend left=25] (3.0,-0.45)
+    node[right] {ranking};
+\end{tikzpicture}
+\caption{The recommendation graph. Each edge carries the ranking the viewer
+gave the movie.}
+\label{L02:fig:netflix}
+\end{figure}
+
+We consider five candidate scores. For a path $P$ from $V$ to $M$, write
+$P \colon V \to M$.
+\begin{enumerate}
+  \item \emph{Inverse distance.} Give each edge the length
+        $w_{ij} = 1/\mathrm{rank}_{ij}$, so that well-ranked edges are
+        short, and set
+        \[
+          \operatorname{Score}(V, M)
+          = \frac{1}{\operatorname{dist}(V, M)}
+          = \frac{1}{\min_{P \colon V \to M} w(P)} ,
+        \]
+        where $w(P)$ is the total length of $P$.
+  \item \emph{Bottleneck.} For a path $P$, let
+        $W(P) = \min_{e \in P} \mathrm{rank}(e)$ be the smallest ranking on
+        $P$, and set
+        \[
+          \operatorname{Score}(V, M) = \max_{P \colon V \to M} W(P) .
+        \]
+  \item \emph{Maximum flow.} Let $\operatorname{Score}(V, M)$ be the value
+        of a maximum flow from $V$ to $M$, with capacities
+        $\mathrm{rank}(e)$.
+  \item \emph{Effective conductance.} View each edge as a conductor of
+        conductance $\mathrm{rank}(e)$, and let
+        $\operatorname{Score}(V, M)$ be the effective conductance between
+        $V$ and $M$ (\cref{L02:def:effres}).
+  \item \emph{Commute time.} Consider a random walk that leaves each vertex
+        along an edge chosen with probability proportional to its rank
+        (\cref{ch:L04}). Let $\operatorname{hit}(V, M)$ be the expected
+        number of steps the walk takes to reach $M$ from $V$, and set
+        \[
+          \operatorname{Score}(V, M)
+          = \frac{1}{\operatorname{hit}(V, M) + \operatorname{hit}(M, V)} .
+        \]
+\end{enumerate}
+
+The first two scores depend only on a single best path, so extra paths from
+$V$ to $M$ \added{need not improve the score: an extra path that is no
+better than the best existing one leaves it unchanged}. The maximum flow rewards extra paths
+but ignores their length, so shorter paths do not improve the score.
+Scores 4 and 5 are equal up to scaling: we show in \cref{ch:L04} that the
+commute time $\operatorname{hit}(V, M) + \operatorname{hit}(M, V)$ equals
+the effective resistance between $V$ and $M$ times the total weighted
+degree of the graph, a constant that does not depend on $V$ or $M$. Hence
+score 5 is score 4 divided by this constant. Our
+hypothesis is that the effective conductance, or equivalently the
+\added{reciprocal of the} commute time, gives a better score than the first three. To test it, we need to
+give formal definitions, develop the basic theory, give efficient
+algorithms, and find applications. This lecture starts with the
+definitions.
+
+\subsection{Resistance theory}
+
+A resistor has a \emph{resistance} $R > 0$ and a \emph{conductance}
+$C = 1/R$. If a voltage $V$ is applied across it, a current $i$ flows
+through it, given by \emph{Ohm's law}:
+\[
+  i = C V = \frac{V}{R} .
+\]
+\begin{center}
+\begin{circuitikz}[american]
+  \draw (0,0) to[battery1, l=$V$] (0,2) -- (2,2)
+        to[R, l=$C$, i>^=$i$] (2,0) -- (0,0);
+\end{circuitikz}
+\end{center}
+
+Several resistors can act together like a single one.
+
+\begin{homework}\label{L02:hw:series}
+Show the following two facts.
+\begin{enumerate}
+  \item \emph{Resistors in series.} Resistors $R_1, \dots, R_m$ connected
+        in a chain behave like one resistor of resistance
+        \[
+          R = R_1 + \dots + R_m ,
+          \qquad\text{that is, of conductance}\qquad
+          C = \frac{1}{1/C_1 + \dots + 1/C_m} ,
+        \]
+        where $C_k = 1/R_k$: a voltage $V$ across the chain drives the
+        current $i = V/R$.
+\begin{center}
+\begin{circuitikz}[american]
+  \draw (0,2) node[left] {$V_0$} to[R, l=$R_1$, *-*] (2,2)
+        node[below] {$V_1$} to[R, l=$R_2$, -*] (4,2) -- (4.4,2);
+  \node at (5,2) {$\cdots$};
+  \draw (5.6,2) to[R, l=$R_m$, -*] (7.6,2) node[above] {$V_m$};
+  \draw (7.6,2) to[short, i=$i$] (7.6,0) -- (4.55,0)
+        to[battery1, l_=$V$] (3.05,0) -- (0,0) -- (0,2);
+\end{circuitikz}
+\end{center}
+  \item \emph{Conductors in parallel.} Conductors $C_1, \dots, C_m$
+        connected between the same two points behave like one conductor of
+        conductance
+        \[
+          C = C_1 + \dots + C_m :
+        \]
+        a voltage $V$ drives the current $i = CV$.
+\begin{center}
+\begin{circuitikz}[american]
+  \draw (1,3) to[R, l=$C_1$] (3,3);
+  \draw (1,2.1) to[R] (3,2.1);
+  \node at (2,1.55) {$\vdots$};
+  \draw (1,0.8) to[R, l_=$C_m$] (3,0.8);
+  \draw (1,3) -- (1,0.8);
+  \draw (3,3) -- (3,0.8);
+  \draw (1,1.9) -- (0,1.9) -- (0,-0.6) -- (1.25,-0.6)
+        to[battery1, l_=$V$] (2.75,-0.6) -- (4,-0.6)
+        to[short, i_=$i$] (4,1.9) -- (3,1.9);
+\end{circuitikz}
+\end{center}
+\end{enumerate}
+\end{homework}
+
+\subsection{Effective resistance and conductance}
+
+Now let $G$ be a whole network of resistors, and let $a$ and $b$ be two of
+its nodes. Connect a battery between $a$ and $b$. It holds the voltage
+difference $V_{ab}$ between $a$ and $b$, and a current $i_{ab}$ flows into
+the network at one of them and out at the other.
+\begin{center}
+\begin{circuitikz}[american]
+  \draw[thick] plot[smooth cycle, tension=0.75] coordinates
+    {(-0.3,2.4) (1.4,3.3) (3.4,2.9) (3.9,1.2) (3.2,-0.1)
+     (2.0,0.9) (1.2,0.3) (-0.5,1.2)};
+  \fill (0.9,2.0) circle (1.6pt) node[above] {$a$};
+  \fill (3.0,1.6) circle (1.6pt) node[above] {$b$};
+  \draw (0.9,2.0) -- (0.9,-1.2) to[battery1] (3.0,-1.2)
+        -- (3.0,1.6);
+  \node[right] at (3.1,-0.6) {$i_{ab}$: current};
+  \node[below] at (1.95,-1.55) {$V_{ab}$: voltage};
+\end{circuitikz}
+\end{center}
+
+\begin{definition}\label{L02:def:effres}
+The \emph{effective resistance} and the \emph{effective conductance}
+between $a$ and $b$ are
+\[
+  R_{ab} \coloneqq \frac{V_{ab}}{i_{ab}} ,
+  \qquad
+  C_{ab} \coloneqq \frac{1}{R_{ab}} .
+\]
+\end{definition}
+
+Between $a$ and $b$, the network thus behaves like a single resistor of
+resistance $R_{ab}$. The next subsection computes $R_{ab}$ and shows that
+the ratio $V_{ab} / i_{ab}$ does not depend on the applied voltage.
+
+\subsection{Computing effective resistance from \texorpdfstring{$a$}{a} to
+\texorpdfstring{$b$}{b}}
+
+The currents in the network obey \emph{Kirchhoff's current law}: at every
+node other than $a$ and $b$, the current flowing in equals the current
+flowing out.
+
+\begin{example}\label{L02:ex:threeneighbors}
+Let $x$ be a node joined to three nodes $x_1, x_2, x_3$ by conductances
+$C_1, C_2, C_3$, and let $V, V_1, V_2, V_3$ be the voltages at
+$x, x_1, x_2, x_3$.
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth]
+  \draw (0,0) -- node[above right=-2pt] {$C_1$} (-1,1)
+        node[above left] {$x_1$};
+  \draw (0,0) -- node[below right=-2pt] {$C_3$} (1,1)
+        node[above right] {$x_3$};
+  \draw (0,0) -- node[left] {$C_2$} (0,-1.3) node[below] {$x_2$};
+  \node[right] at (0.05,-0.25) {$x$};
+  \node at (2.6,1.0) {Voltages};
+  \begin{scope}[xshift=5.2cm]
+    \draw[->] (0,0) -- node[below left=-3pt] {$i_1$} (-1,1)
+          node[above left] {$V_1$};
+    \draw[->] (0,0) -- node[below right=-3pt] {$i_3$} (1,1)
+          node[above right] {$V_3$};
+    \draw[->] (0,0) -- node[right] {$i_2$} (0,-1.3) node[below] {$V_2$};
+    \node[left] at (-0.05,-0.3) {$V$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+By Ohm's law, the current from $x$ to $x_k$ is $i_k = C_k (V - V_k)$ for
+$k = 1, 2, 3$. The \emph{residual current} at $x$, the net current flowing
+out of $x$, is therefore
+\[
+  i_1 + i_2 + i_3 = C V - C_1 V_1 - C_2 V_2 - C_3 V_3 ,
+  \qquad\text{where } C = C_1 + C_2 + C_3 .
+\]
+If $x$ is neither $a$ nor $b$, Kirchhoff's law says that the residual
+current is $0$, so $C V = C_1 V_1 + C_2 V_2 + C_3 V_3$, that is,
+\[
+  V = \frac{C_1}{C} V_1 + \frac{C_2}{C} V_2 + \frac{C_3}{C} V_3 .
+\]
+Thus the voltage at $x$ is a convex combination of the voltages at its
+neighbors, with weights proportional to the conductances.
+\end{example}
+
+\paragraph{The general case.}
+Throughout the rest of this lecture, $G$ is an undirected graph without
+loops or multiple edges, on the vertices $v_1, \dots, v_n$ with $n \ge 2$,
+with edge set $E$ and with a conductance $c_{ij} = c_{ji} > 0$ on each edge
+$(i, j) \in E$. The \emph{weighted degree} of $v_i$ is
+\[
+  d(v_i) \coloneqq \sum_{j \colon (i,j) \in E} c_{ij} .
+\]
+
+\begin{definition}\label{L02:def:laplacian}
+The \emph{adjacency matrix} $A$, the \emph{degree matrix} $D$ and the
+\emph{Laplacian} $L = L(G)$ of $G$ are the $n \times n$ matrices
+\[
+  A_{ij} \coloneqq
+  \begin{cases}
+    c_{ij} & \text{if } (i,j) \in E, \\
+    0 & \text{otherwise,}
+  \end{cases}
+  \qquad
+  D \coloneqq
+  \begin{pmatrix}
+    d(v_1) & & 0 \\
+    & \ddots & \\
+    0 & & d(v_n)
+  \end{pmatrix} ,
+  \qquad
+  L \coloneqq D - A .
+\]
+Equivalently,
+\[
+  L_{ij} =
+  \begin{cases}
+    d(v_i) & \text{if } i = j, \\
+    -c_{ij} & \text{if } (i,j) \in E, \\
+    0 & \text{otherwise.}
+  \end{cases}
+\]
+\end{definition}
+
+Let $V \in \R^n$ be a setting of voltages, with voltage $V_i$ at $v_i$.
+Then
+\[
+  (LV)_i = d(v_i) V_i - \sum_{j \colon (i,j) \in E} c_{ij} V_j
+  = \sum_{j \colon (i,j) \in E} c_{ij} (V_i - V_j) ,
+\]
+so $(LV)_i$ is the residual current at $v_i$, exactly as in
+\cref{L02:ex:threeneighbors}. Conversely, we may inject currents at the
+vertices and ask which voltages they produce; this means solving $LV = y$
+for the vector $y$ of injected currents. The net injected current must be
+zero, since every column of $L$ sums to $0$ and hence the entries of $LV$
+sum to $0$.
+
+Our goal is to compute an effective resistance. Numbering the vertices so
+that the two nodes are $v_1$ and $v_n$, we want $R_{1n}$.
+
+\paragraph{Method 1.}
+Hold $v_1$ at voltage $1$ and $v_n$ at voltage $0$, let the other voltages
+adjust, and measure the current $i$ that flows. In matrix form, we solve
+\begin{equation}\label{L02:eq:star}
+  L
+  \begin{pmatrix} 1 \\ V_2 \\ \vdots \\ V_{n-1} \\ 0 \end{pmatrix}
+  =
+  \begin{pmatrix} i \\ 0 \\ \vdots \\ 0 \\ -i \end{pmatrix}
+  \tag{$*$}
+\end{equation}
+for the unknowns $V_2, \dots, V_{n-1}$ and $i$, and return $1/i$. Rows $2$
+to $n-1$ of \eqref{L02:eq:star} are Kirchhoff's law at $v_2, \dots,
+v_{n-1}$; rows $1$ and $n$ say that the current $i$ enters at $v_1$ and
+leaves at $v_n$. Since $i = V/R$ and $V = 1$, the effective resistance is
+$R_{1n} = 1/i$. Applying a voltage $V_{1n}$ instead of $1$ multiplies the
+solution, and hence the current, by $V_{1n}$, so the ratio in
+\cref{L02:def:effres} does not depend on $V_{1n}$. That
+\eqref{L02:eq:star} has exactly one solution, and that $i > 0$, is proved
+in \cref{L02:prop:methods}.
+
+We call \eqref{L02:eq:star} a \emph{boundary value problem}: the voltages
+are prescribed at $v_1$ and $v_n$, which form the boundary, and the
+equations at the other vertices determine the rest.
+
+\begin{definition}\label{L02:def:harmonic}
+Let $S$ be a set of vertices of $G$. The vertices in $S$ form the
+\emph{boundary}, and the other vertices are \emph{interior}. A vector
+$f \in \R^n$, viewed as a function with value $f_i$ at $v_i$, is
+\emph{harmonic} with respect to $S$ if $(Lf)_i = 0$ for every interior
+vertex $v_i$, that is,
+\[
+  d(v_i)\, f_i = \sum_{j \colon (i,j) \in E} c_{ij}\, f_j .
+\]
+\end{definition}
+
+When $d(v_i) > 0$, this condition says that $f_i$ is a convex combination
+of the values of $f$ at the neighbors of $v_i$, with weights
+$c_{ij} / d(v_i)$. Rows $2, \dots, n-1$ of \eqref{L02:eq:star} say exactly
+that its solution is harmonic with respect to $S = \{v_1, v_n\}$.
+
+\begin{theorem}[Maximum principle]\label{L02:thm:maxprinciple}
+Let $S$ be a set of vertices of $G$, and assume that \added{$G$ is
+connected and $S \neq \emptyset$}. If $f$ is harmonic with respect to $S$,
+then $f$ attains its maximum and its minimum over all vertices at vertices
+of~$S$.
+\end{theorem}
+
+\begin{proof}
+Since $-f$ is also harmonic, it suffices to treat the maximum. Because $G$
+is connected and $n \ge 2$, every vertex has positive degree, so at each
+interior vertex $v_i$ the value $f_i$ is a convex combination of the values
+at the neighbors of $v_i$. Hence $v_i$ has neighbors $v_j$ and $v_k$ with
+$f_j \le f_i \le f_k$. \added{We need slightly more. Let
+$f_{\max} = \max_{1 \le j \le n} f_j$ and let
+$T = \{v_j : f_j = f_{\max}\}$. If an interior vertex lies in $T$, then so
+do all of its neighbors, because a convex combination with positive weights
+of numbers at most $f_{\max}$ equals $f_{\max}$ only if each of the numbers
+equals $f_{\max}$. Suppose that $T$ contains no
+boundary vertex. Then $T$ contains every neighbor of each of its vertices,
+so $T$ contains all vertices because $G$ is connected, contradicting
+$S \neq \emptyset$. Hence $f_j = f_{\max}$ for some $v_j \in S$.}
+\end{proof}
+
+\begin{corollary}[Uniqueness principle]\label{L02:cor:uniqueness}
+Under the hypotheses of \cref{L02:thm:maxprinciple}, if $f$ and $g$ are
+harmonic with respect to $S$ and agree on $S$, then $f = g$.
+\end{corollary}
+
+\begin{proof}
+The condition in \cref{L02:def:harmonic} is linear in $f$, so $h = f - g$
+is harmonic with respect to $S$, and $h = 0$ on $S$. By
+\cref{L02:thm:maxprinciple}, the maximum and the minimum of $h$ are both
+attained on $S$, so both are $0$. Hence $h = 0$, that is, $f = g$.
+\end{proof}
+
+\paragraph{Method 2.}
+Instead of prescribing voltages, inject one unit of current at $v_1$ and
+remove it at $v_n$. That is, solve
+\[
+  L V = \begin{pmatrix} 1 \\ 0 \\ \vdots \\ 0 \\ -1 \end{pmatrix}
+\]
+and return $R_{1n} = V_1 - V_n$. When $G$ is connected, a solution $V$
+exists, the difference $V_1 - V_n$ is the same for every solution, and the
+two methods return the same value; this is
+\cref{L02:prop:methods} below.
+
+\subsection{Another way to view the Laplacian}
+
+Fix an orientation of each edge of $G$, and number the edges
+$e_1, \dots, e_m$. For an oriented edge $e$ from $u$ to $w$, we call $u$
+its \emph{tail} and $w$ its \emph{head}.
+
+\begin{definition}[Boundary operator]\label{L02:def:boundary}
+The \emph{boundary operator} (or vertex-edge matrix) of $G$ is the
+$n \times m$ matrix $B$ whose column for the edge $e_k$ has the entry $1$
+in the row of the head of $e_k$, the entry $-1$ in the row of its tail, and
+$0$ elsewhere:
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[left] at (-0.55,0.8) {$\underset{n \times m}{B} \;=$};
+  \draw (0,0) rectangle (3.2,1.6);
+  \draw (1.3,0) rectangle (1.9,1.6);
+  \node[left] at (0,1.4) {$v_1$};
+  \node[left] at (0,0.2) {$v_n$};
+  \node[above] at (0.2,1.6) {$e_1$};
+  \node[above] at (1.6,1.6) {$e_k$};
+  \node[above] at (3.0,1.6) {$e_m$};
+  \node at (1.6,1.1) {\small $-1$};
+  \node at (1.6,0.4) {\small $1$};
+\end{tikzpicture}
+\end{center}
+\end{definition}
+
+\begin{example}\label{L02:ex:boundary}
+For the graph below, with the edges $e_1, e_3, e_4$ oriented as drawn,
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,baseline=(v2.base),
+    dot/.style={circle,fill,inner sep=1.3pt}]
+  \node[dot] (v2) at (0,0) {};
+  \node[above=3pt] at (v2) {$v_2$};
+  \node (v1) at (-1.1,1.1) {$v_1$};
+  \node (v4) at (1.1,1.1) {$v_4$};
+  \node[dot] (v3) at (0,-1.4) {};
+  \node[below right] at (v3) {$v_3$};
+  \draw[->] (v2) -- node[below left] {$e_1$} (v1);
+  \draw[->] (v2) -- node[below right] {$e_4$} (v4);
+  \draw[->] (v3) -- node[left] {$e_3$} (v2);
+\end{tikzpicture}
+\qquad\qquad
+$B =
+\begin{array}{c|ccc}
+      & e_1 & e_3 & e_4 \\ \hline
+  v_1 & 1 & 0 & 0 \\
+  v_2 & -1 & 1 & -1 \\
+  v_3 & 0 & -1 & 0 \\
+  v_4 & 0 & 0 & 1
+\end{array}$
+\end{center}
+\end{example}
+
+Let $c_1, \dots, c_m$ be the conductances of $e_1, \dots, e_m$, and let
+\[
+  C \coloneqq
+  \begin{pmatrix}
+    c_1 & & 0 \\
+    & \ddots & \\
+    0 & & c_m
+  \end{pmatrix} .
+\]
+
+\begin{lemma}\label{L02:lem:bcbt}
+$L = B C B^{\top}$, whatever orientation is chosen for each edge.
+\end{lemma}
+
+\begin{proof}
+Let $V \in \R^n$ be a setting of voltages. The three matrices act as
+follows.
+\begin{enumerate}
+  \item For each edge $e$ from $u$ to $w$, $(B^{\top} V)_e = V_w - V_u$:
+        the vector $B^{\top} V$ lists the voltage drop across each edge.
+  \item Hence $(C B^{\top} V)_e = c_e (V_w - V_u)$: by Ohm's law,
+        $C B^{\top} V$ lists the current along each edge, counted positive
+        from head to tail.
+  \item For any $f \in \R^m$ and any vertex $v$,
+        $(Bf)_v = \sum_{e \text{ with head } v} f_e
+        - \sum_{e \text{ with tail } v} f_e$.
+\end{enumerate}
+Combining the three, for every vertex $v$,
+\[
+  (B C B^{\top} V)_v
+  = \sum_{\substack{e \text{ from } u \\ \text{to } v}} c_e (V_v - V_u)
+  + \sum_{\substack{e \text{ from } v \\ \text{to } w}} c_e (V_v - V_w)
+  = \sum_{u \colon (u,v) \in E} c_{uv} (V_v - V_u)
+  = (LV)_v ,
+\]
+so $B C B^{\top} V$ is the residual current at each vertex. Since this
+holds for every $V$, we get $L = B C B^{\top}$.
+\end{proof}
+
+From now on, assume that $G$ is connected. We determine the rank and the
+kernel of $L_G$, starting from the quadratic form of $L$.
+
+\begin{lemma}\label{L02:lem:quadform}
+For every $x \in \R^n$,
+\[
+  x^{\top} L x = x^{\top} B C B^{\top} x
+  = (B^{\top} x)^{\top} C (B^{\top} x)
+  = \sum_{(i,j) \in E} c_{ij} (x_i - x_j)^2 ,
+\]
+where the sum has one term for each edge.
+\end{lemma}
+
+\begin{proof}
+The first equality is \cref{L02:lem:bcbt}, and the last holds because
+$C$ is diagonal and $(B^{\top} x)_e = \pm (x_i - x_j)$ for the edge $e$
+between $v_i$ and $v_j$.
+\end{proof}
+
+\begin{lemma}\label{L02:lem:kerquad}
+For every $x \in \R^n$, $Lx = 0$ if and only if $x^{\top} L x = 0$.
+\end{lemma}
+
+\begin{proof}
+If $Lx = 0$, then $x^{\top} L x = 0$. Conversely, suppose that
+$x^{\top} L x = 0$. Since $C$ is diagonal with positive entries, it has a
+square root $C^{1/2}$, and
+\[
+  0 = x^{\top} L x = x^{\top} B C B^{\top} x
+  = \bigl(C^{1/2} B^{\top} x\bigr)^{\top} \bigl(C^{1/2} B^{\top} x\bigr)
+  = \norm[\big]{C^{1/2} B^{\top} x}_2^2 .
+\]
+Hence $C^{1/2} B^{\top} x = 0$, and multiplying on the left by
+$B C^{1/2}$ gives $B C B^{\top} x = Lx = 0$.
+\end{proof}
+
+\begin{theorem}\label{L02:thm:kernel}
+If $G$ is connected, then
+\[
+  \Ker(L_G) = \Span\{\one\} ,
+  \qquad
+  \rank(L_G) = n - 1 ,
+\]
+where $\one = (1, \dots, 1)^{\top}$ is the all-ones vector.
+\end{theorem}
+
+\begin{proof}
+By \cref{L02:lem:kerquad,L02:lem:quadform}, $Lx = 0$ if and only if
+$\sum_{(i,j) \in E} c_{ij} (x_i - x_j)^2 = 0$. Since every $c_{ij}$ is
+positive, this holds if and only if $x_i = x_j$ for every edge
+$(i, j) \in E$. Since $G$ is connected, this holds if and only if all the
+entries of $x$ are equal, that is, $x \in \Span\{\one\}$. Thus
+$\Ker(L_G) = \Span\{\one\}$, and $\rank(L_G) = n - 1$ by the rank-nullity
+theorem.
+\end{proof}
+
+We can now justify both methods for computing $R_{1n}$.
+
+\begin{proposition}\label{L02:prop:methods}
+\added{Let $G$ be connected.}
+\begin{enumerate}
+  \item \added{The system $LV = (1, 0, \dots, 0, -1)^{\top}$ has a
+        solution. Any two solutions differ by a multiple of $\one$, and
+        $V_1 - V_n > 0$ is the same for all of them.}
+  \item \added{The system \eqref{L02:eq:star} has exactly one solution
+        $(V_2, \dots, V_{n-1}, i)$, and $i = 1/(V_1 - V_n)$ for every $V$
+        as in part~1.}
+\end{enumerate}
+\added{In particular, Methods 1 and 2 both return
+$R_{1n} = V_1 - V_n > 0$.}
+\end{proposition}
+
+\begin{proof}
+\added{Write $y = (1, 0, \dots, 0, -1)^{\top}$. Since $L$ is symmetric, its
+range is the orthogonal complement of its kernel, which is
+$\Span\{\one\}^{\perp}$ by \cref{L02:thm:kernel}. The entries of $y$ sum to
+$0$, so $y \perp \one$, and $LV = y$ has a solution. Two solutions differ
+by an element of $\Ker(L) = \Span\{\one\}$, which does not change
+$V_1 - V_n$. For a solution $V$,
+\[
+  V_1 - V_n = V^{\top} y = V^{\top} L V \ge 0
+\]
+by \cref{L02:lem:quadform}, and $V^{\top} L V \neq 0$ by
+\cref{L02:lem:kerquad}, because $LV = y \neq 0$. This proves part~1.}
+
+\added{For part~2, let $V$ be as in part~1 and set
+$U = (V - V_n \one) / (V_1 - V_n)$. Then $U_1 = 1$, $U_n = 0$, and
+$LU = y / (V_1 - V_n)$, so $(U_2, \dots, U_{n-1})$ together with
+$i = 1/(V_1 - V_n)$ solves \eqref{L02:eq:star}. If $(U', i')$ is another
+solution, then $U - U'$ is harmonic with respect to $S = \{v_1, v_n\}$ and
+vanishes on $S$, so $U' = U$ by \cref{L02:cor:uniqueness}, and
+$i' = (LU')_1 = (LU)_1 = i$.}
+\end{proof}

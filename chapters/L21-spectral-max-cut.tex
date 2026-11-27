@@ -1,0 +1,518 @@
+\section{Graph Maximum Cut via Spectral Methods (Trevisan)}\label{ch:L21}
+\chaptersource{Lecture of March 23, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+The maximum cut problem asks for a partition of the vertices of a graph that
+cuts as many edges as possible. A uniformly random partition cuts half of
+the edges in expectation, so a $\tfrac12$-approximation is easy, and the
+question is whether a spectral method can do better. Cheeger's inequality
+(\cref{ch:L12}) relates the second-smallest eigenvalue of the normalized
+Laplacian to sparse cuts. This lecture proves Trevisan's analogue for the
+largest eigenvalue, which relates it to cuts that cut almost every edge. The
+proof rounds an eigenvector to a vector with entries in $\{0, \pm 1\}$ and is
+constructive, and it leads to a recursive algorithm that cuts, in
+expectation, at least $0.529$ times the maximum number of edges.
+
+\subsection{Spectral maximum cut}
+
+Throughout this lecture, $G = (V, E)$ is an undirected graph with
+$V = \{1, \dots, n\}$, $n \ge 2$, edge weights $w_{ij} > 0$, and no isolated
+vertices. Its weighted degrees $d_i$ are therefore positive, so the degree
+matrix $D$ is positive definite. As in \cref{ch:L12}, $A$ is the adjacency
+matrix and $L = D - A$ is the Laplacian of $G$. The \emph{normalized
+Laplacian} problem is the generalized eigenvalue problem $L x = \lambda D x$.
+Its eigenvalues are real and nonnegative, and we order them as
+\[
+  0 = \lambda_1 \mathrel{\added{\le}} \lambda_2 \le \dots \le \lambda_n ;
+\]
+\added{if $G$ is connected, then} $\lambda_1 < \lambda_2$. They are the
+eigenvalues of the matrix $\tilde{L}_G = D^{-1/2} L D^{-1/2}$\added{, because
+$L x = \lambda D x$ holds if and only if
+$\tilde{L}_G (D^{1/2} x) = \lambda D^{1/2} x$}.
+
+\begin{theorem}[Cheeger's inequality]\label{L21:thm:cheeger}
+If $G$ is connected, then its conductance $\Phi(G)$, as defined in
+\cref{ch:L12}, satisfies
+\[
+  \added{\tfrac12} \lambda_2 \le \Phi(G) \le \sqrt{2 \lambda_2} .
+\]
+\end{theorem}
+
+This is proved in \cref{ch:L12}. Our goal is a theorem of the same kind for
+the maximum cut problem.
+
+\begin{definition}[Max-Cut problem]\label{L21:def:maxcut}
+For $x \in \{\pm 1\}^n$, the \emph{cut} of $x$ is the set of edges
+$(i, j) \in E$ with $x_i \ne x_j$, that is, the edges between
+$\{i : x_i = 1\}$ and $\{i : x_i = -1\}$. The \emph{Max-Cut problem} is to
+find $x \in \{\pm 1\}^n$ that maximizes
+\[
+  \sum_{(i,j) \in E} \abs{x_i - x_j}\, w_{ij}
+  = \frac12 \sum_{(i,j) \in E} (x_i - x_j)^2\, w_{ij} .
+\]
+\added{We write $\operatorname{MaxCut}(G)$ for the maximum total weight of
+the edges of a cut.}
+\end{definition}
+
+For $x \in \{\pm 1\}^n$, a cut edge has $\abs{x_i - x_j} = 2$ and
+$(x_i - x_j)^2 = 4$, and every other edge contributes $0$ to both sums. So
+the two sums are equal, and each counts every cut edge twice; their common
+maximum is $2 \operatorname{MaxCut}(G)$. An algorithm is an
+\emph{$\alpha$-approximation} if the cut it returns has weight at least
+$\alpha \operatorname{MaxCut}(G)$; for a randomized algorithm, we ask this of
+the expected weight.
+
+If $x$ is chosen uniformly at random from $\{\pm 1\}^n$, then
+$\Pr[x_i \ne x_j] = \tfrac12$ for every edge $(i, j)$, so the expected weight
+of the cut of $x$ is half of the total edge weight. In particular, with unit
+weights,
+\[
+  \operatorname{MaxCut}(G) \ge m/2 ,
+\]
+where $m = \abs{E}$. Hence a $0.5$-approximation is easy: a uniformly random
+partition is one. Our goal is a $(0.5 + \varepsilon)$-approximation for some
+constant $\varepsilon > 0$.
+
+\begin{remark}
+Goemans and Williamson~\cite{goemans1995improved} obtain a
+$0.878$-approximation for Max-Cut using semidefinite programming (SDP).
+\end{remark}
+
+From now on we assume unit edge weights, $w_{ij} = 1$, so that $d_i$ is the
+number of edges at $i$.
+
+The \emph{sum Laplacian} of $G$ is
+\[
+  P = D + A = 2D - L .
+\]
+We write $\beta_1 \le \beta_2 \le \dots \le \beta_n$ for the eigenvalues of
+the generalized problem $P x = \beta D x$.
+
+\begin{theorem}\label{L21:thm:lambdan}
+$\lambda_n \le 2$. If \added{$G$ is connected}, then $\lambda_n = 2$ if and
+only if $G$ is bipartite.
+\end{theorem}
+
+\begin{proof}
+Let $\bar{B}$ be the $m \times n$ matrix with one row for each edge: the row
+of the edge $(i, j)$ has entries $1$ in columns $i$ and $j$ and $0$
+elsewhere. Then $(\bar{B}^{\top} \bar{B})_{ii} = d_i$, and for $i \ne j$ the
+entry $(\bar{B}^{\top} \bar{B})_{ij}$ is the number of edges between $i$ and
+$j$. Hence $P = \bar{B}^{\top} \bar{B}$, so $P$ is symmetric positive
+semidefinite (SPSD), and since the entry of $\bar{B} x$ at the edge
+$(i, j)$ is $x_i + x_j$,
+\begin{equation}\label{L21:eq:sumquad}
+  x^{\top} P x = \norm{\bar{B} x}^2 = \sum_{(i,j) \in E} (x_i + x_j)^2 .
+\end{equation}
+If $P x = \beta D x$ with $x \ne 0$, then
+$\beta = x^{\top} P x / x^{\top} D x \ge 0$, so
+$0 \le \beta_1 \le \dots \le \beta_n$. Moreover,
+\[
+  (2D - L) x = \beta D x
+  \quad\text{if and only if}\quad
+  L x = (2 - \beta) D x ,
+\]
+so the eigenvalues of the two problems correspond through
+$\beta = 2 - \lambda$, with the same eigenvectors, and the correspondence
+reverses the order. In particular $\beta_1 = 2 - \lambda_n$, that is,
+$\beta_1 + \lambda_n = 2$, and the eigenvectors for $\beta_1$ are those for
+$\lambda_n$. Since $\beta_1 \ge 0$, we get $\lambda_n \le 2$.
+
+\added{Now let $G$ be connected. Since $\beta_1 = 2 - \lambda_n$, we have
+$\lambda_n = 2$ if and only if $\beta_1 = 0$. Since $P$ is SPSD, this holds
+if and only if $x^{\top} P x = 0$ for some $x \ne 0$, that is, by
+\eqref{L21:eq:sumquad}, $x_i = -x_j$ on every edge $(i, j)$. Such an $x$
+has $\abs{x_i} = \abs{x_j}$ on every edge, so, since $G$ is connected, all
+$\abs{x_i}$ are equal to some $c > 0$, and the signs of $x$ alternate along
+every edge. Thus the sets $\{x_i > 0\}$ and $\{x_i < 0\}$ form a
+bipartition of $G$. Conversely, if $(V_1, V_2)$ is a bipartition of $G$, the
+vector that is $1$ on $V_1$ and $-1$ on $V_2$ satisfies $x_i = -x_j$ on every
+edge.}
+\end{proof}
+
+A first idea for a spectral Max-Cut algorithm is the following:
+\begin{enumerate}
+  \item compute an eigenvector $x$ for $\beta_1$, which is also an
+    eigenvector for $\lambda_n$;
+  \item sort the vertices by their values in $x$;
+  \item return the best threshold cut, that is, among the cuts between
+    $\{i : x_i \le \tau\}$ and $\{i : x_i > \tau\}$ over all thresholds
+    $\tau$, one that cuts the most edges.
+\end{enumerate}
+The following example shows that this can fail badly.
+
+\begin{example}\label{L21:ex:kn}
+Let $G = K_n$ with \added{$n \ge 4$ even}. Here $D = (n - 1) I$ and
+$L = n I - J$, where $J$ is the all-ones matrix.
+\begin{enumerate}
+  \item $\operatorname{MaxCut}(K_n) = (n/2)^2$: a cut between sets of sizes
+    $k$ and $n - k$ has $k (n - k)$ edges, and this is largest at $k = n/2$.
+  \item $\lambda(L_G) = \{0, n, \dots, n\}$: we have $L \one = 0$, and
+    $L x = n x$ for every $x \perp \one$.
+  \item $\lambda(\tilde{L}_G) = \{0, \frac{n}{n-1}, \dots, \frac{n}{n-1}\}$,
+    because $D = (n - 1) I$.
+\end{enumerate}
+Hence $\lambda_n = \frac{n}{n-1}$ and $\beta_1 = 2 - \frac{n}{n-1}$, and every
+nonzero $x \perp \one$ is an eigenvector for $\beta_1$. In particular,
+$x = (-1, 0, \dots, 0, 1)$ is one. Its values change only between the first
+and second positions and between the last two, so it has only two threshold
+cuts: vertex $1$ against the rest, and vertex $n$ against the rest. Each cuts
+only $n - 1$ edges, fewer than $(n/2)^2$, and far fewer when $n$ is large.
+\end{example}
+
+Trevisan's idea is to partition $V$ into three sets $L$, $C$ and $R$ (left,
+center and right). The edges between $L$ and $R$ are cut, the vertices of $C$
+are left undecided, and the algorithm recurses on $C$.
+
+By \eqref{L21:eq:sumquad} and $x^{\top} D x = \sum_i d_i x_i^2$, the
+Courant--Fischer theorem for the problem $P x = \beta D x$ (\cref{ch:L09})
+gives
+\[
+  \beta_1 = \min_{x \ne 0}
+  \frac{\sum_{(i,j) \in E} (x_i + x_j)^2}{\sum_i d_i x_i^2} .
+\]
+We consider the $\ell_1$ version of this quotient, restricted to vectors with
+entries in $\{0, \pm 1\}$:
+\begin{equation}\label{L21:eq:betaG}
+  \beta(G) = \min_{x \in \{0, \pm 1\}^n,\ x \ne 0}
+  \frac{\sum_{(i,j) \in E} \abs{x_i + x_j}}{\sum_i d_i \abs{x_i}} .
+\end{equation}
+
+\begin{definition}\label{L21:def:EL}
+For disjoint $X, Y \subseteq V$, let $E(X)$ be the set of edges with both
+endpoints in $X$, and let $E(X, Y)$ be the set of edges with one endpoint in
+$X$ and the other in $Y$. For $S \subseteq V$, let
+\[
+  \partial S = \{(u, v) \in E \mid u \in S,\ v \notin S\}
+  \qquad\text{and}\qquad
+  \vol(S) = \sum_{i \in S} d_i .
+\]
+For a partition $V = L \cup R \cup C$ into disjoint sets with
+$L \cup R \ne \emptyset$, let
+\[
+  \beta(L, R, C) = \frac{2 \abs{E(L)} + 2 \abs{E(R)} + \abs{\partial(L \cup R)}}
+    {\vol(L \cup R)} .
+\]
+\end{definition}
+
+Given $x \in \{0, \pm 1\}^n$ with $x \ne 0$, let $L = \{i : x_i = 1\}$,
+$R = \{i : x_i = -1\}$ and $C = \{i : x_i = 0\}$. Then $\abs{x_i + x_j} = 2$
+on the edges of $E(L)$ and $E(R)$, $\abs{x_i + x_j} = 1$ on the edges of
+$\partial(L \cup R)$, and $\abs{x_i + x_j} = 0$ on the edges of $E(L, R)$ and
+$E(C)$, while $\sum_i d_i \abs{x_i} = \vol(L \cup R)$. Hence the quotient in
+\eqref{L21:eq:betaG} equals $\beta(L, R, C)$, and
+\[
+  \beta(G) = \min \bigl\{ \beta(L, R, C) \bigm| V = L \cup R \cup C
+    \text{ a partition with } L \cup R \ne \emptyset \bigr\} .
+\]
+
+\begin{theorem}[Trevisan~{\cite{trevisan2012max}}]\label{L21:thm:trevisan}
+Let $G$ be a graph with unit edge weights and no isolated vertices. Then
+\[
+  \tfrac12 \beta_1 \le \beta(G) \le \sqrt{2 \beta_1} .
+\]
+\end{theorem}
+
+The theorem does not require $G$ to be connected. This matters because the
+algorithm below applies it to induced subgraphs.
+
+\begin{remark}\label{L21:rem:effective}
+Both bounds are effective. In the lower bound, every partition
+$V = L \cup R \cup C$ with $L \cup R \ne \emptyset$ gives a test vector for
+$\beta_1$, the vector $x$ that is $1$ on $L$, $-1$ on $R$ and $0$ on
+$C$\added{; by the proof of (a) below, its Rayleigh quotient
+$\sum_{(i,j) \in E} (x_i + x_j)^2 / \sum_i d_i x_i^2$ is at most
+$2 \beta(L, R, C)$}. The upper bound needs only a vector with a small
+Rayleigh quotient: the proof below turns any $x \ne 0$ with
+$\sum_{(i,j) \in E} (x_i + x_j)^2 \le \gamma \sum_i d_i x_i^2$ into a
+partition with $\beta(L, R, C) \le \sqrt{2 \gamma}$. \added{As the random
+threshold $t$ of that proof varies, the rounded vector changes only when $t$
+passes one of the values $x_i^2 / \max_j x_j^2$. Hence it suffices to try
+the positive values among them, of which there are at most $n$.}
+\end{remark}
+
+\subsection{Max-Cut algorithm}
+
+Fix a constant $\varepsilon \in (0, 1)$. For $C \subseteq V$, let $G[C]$ be
+the subgraph of $G$ induced by $C$.
+
+\begin{algorithm}[Max-Cut algorithm]\label{L21:alg:mca}
+\textbf{Input:} a graph $G = (V, E)$ with unit edge weights.\\
+\textbf{Output:} a partition of $V$ into two sets.
+
+$\mathrm{MCA}(G)$:
+\begin{enumerate}
+  \item \added{If $E = \emptyset$, return any partition of $V$. Otherwise,
+    run the following steps on $G$ with its isolated vertices removed, and
+    add the isolated vertices to either side of the result.}
+  \item Compute $\beta_1$ and an eigenvector $x$ of $P x = \beta_1 D x$.
+  \item If $\beta_1 \ge 2 \varepsilon$, return a uniformly random partition.
+    Otherwise:
+  \begin{enumerate}
+    \item find a partition $V = L \cup R \cup C$ with $L \cup R \ne \emptyset$
+      and $\beta(L, R, C) \le \sqrt{2 \beta_1}$, as in the proof of
+      \cref{L21:thm:trevisan};
+    \item let $(L', R') = \mathrm{MCA}(G[C])$, a partition of $C$;
+    \item return the better of $(L \cup L', R \cup R')$ and
+      $(L \cup R', R \cup L')$.
+  \end{enumerate}
+\end{enumerate}
+\end{algorithm}
+
+Since $L \cup R \ne \emptyset$, the recursive call is on fewer vertices, so
+the algorithm terminates.
+
+\subsection{Proof of Trevisan's theorem}
+
+We prove the two inequalities of \cref{L21:thm:trevisan}:
+(a)~$\tfrac12 \beta_1 \le \beta(G)$ and (b)~$\beta(G) \le \sqrt{2 \beta_1}$.
+
+\begin{proof}[Proof of (a)]
+Restricting the minimum that gives $\beta_1$ to nonzero vectors with entries
+in $\{0, \pm 1\}$ can only increase it. For such vectors $y_i^2 = \abs{y_i}$,
+and $(y_i + y_j)^2 \le 2 \abs{y_i + y_j}$, because
+$\abs{y_i + y_j} \in \{0, 1, 2\}$ and $s^2 \le 2 s$ for $0 \le s \le 2$.
+Hence
+\begin{align*}
+  \beta_1 &= \min_{y \ne 0}
+    \frac{\sum_{(i,j) \in E} (y_i + y_j)^2}{\sum_i d_i y_i^2}\\
+  &\le \min_{y \in \{0, \pm 1\}^n,\ y \ne 0}
+    \frac{\sum_{(i,j) \in E} (y_i + y_j)^2}{\sum_i d_i \abs{y_i}}\\
+  &\le \min_{y \in \{0, \pm 1\}^n,\ y \ne 0}
+    \frac{2 \sum_{(i,j) \in E} \abs{y_i + y_j}}{\sum_i d_i \abs{y_i}}
+  = 2 \beta(G) . \qedhere
+\end{align*}
+\end{proof}
+
+For the upper bound we round a vector with entries in $[-1, 1]$ to one with
+entries in $\{0, \pm 1\}$. For $t \in (0, 1]$, define
+$r_t \colon [-1, 1] \to \{0, \pm 1\}$ by
+\[
+  r_t(z) =
+  \begin{cases}
+    1 & \text{if } z \ge \sqrt{t},\\
+    -1 & \text{if } z \le -\sqrt{t},\\
+    0 & \text{otherwise.}
+  \end{cases}
+\]
+We pick $t$ uniformly at random in $(0, 1]$, and write $r(z) = r_t(z)$ for
+the resulting random variable; all values $r(z)$ use the same $t$. Note that
+$r(-z) = -r(z)$, and that $\abs{r(z)} = 1$ exactly when $t \le z^2$.
+
+\begin{claim}\label{L21:claim:rounding}
+For all $x, y \in [-1, 1]$,
+\[
+  \E\bigl[\abs{r(x) + r(y)}\bigr] \le \abs{x + y} \cdot
+  \bigl(\abs{x} + \abs{y}\bigr) .
+\]
+\end{claim}
+
+\begin{proof}
+Both sides are unchanged if we swap $x$ and $y$, and also if we replace
+$(x, y)$ by $(-x, -y)$, because $r(-z) = -r(z)$. Hence we may assume that
+$x^2 \le y^2$ and $y \ge 0$.
+
+\emph{Case 1: $0 \le x \le y \le 1$.} Then $r(x), r(y) \in \{0, 1\}$, with
+$r(x) = 1$ exactly when $t \le x^2$ and $r(y) = 1$ exactly when
+$t \le y^2$:
+\begin{center}
+\begin{tikzpicture}[thick]
+  \draw (0,0) -- (5,0);
+  \draw (0,-0.12) -- (0,0.12); \node[below] at (0,-0.12) {$0$};
+  \draw (5,-0.12) -- (5,0.12); \node[below] at (5,-0.12) {$1$};
+  \draw (1.6,-0.12) -- (1.6,0.12); \node[below] at (1.6,-0.12) {$x^2$};
+  \draw (3.2,-0.12) -- (3.2,0.12); \node[below] at (3.2,-0.12) {$y^2$};
+  \node[right] at (5.2,0) {$t$};
+\end{tikzpicture}
+\end{center}
+So $\abs{r(x) + r(y)}$ is $2$ if $t \le x^2$, it is $1$ if
+$x^2 < t \le y^2$, and it is $0$ otherwise. Since $xy \ge 0$,
+\begin{align*}
+  \E\bigl[\abs{r(x) + r(y)}\bigr]
+  &= 2 \Pr[t \le x^2] + 1 \cdot \Pr[x^2 < t \le y^2]\\
+  &= 2 x^2 + (y^2 - x^2) = x^2 + y^2\\
+  &\le (x + y)^2 = \abs{x + y} \cdot \bigl(\abs{x} + \abs{y}\bigr) .
+\end{align*}
+
+\emph{Case 2: $-1 \le x < 0 \le y \le 1$.} The points lie as follows:
+\begin{center}
+\begin{tikzpicture}[thick]
+  \draw (0,0) -- (5,0);
+  \foreach \p/\l in {0/{-1}, 1.4/x, 2.5/0, 3.6/{\abs{x}}, 4.3/y, 5/1}
+    {\draw (\p,-0.12) -- (\p,0.12); \node[below] at (\p,-0.12) {$\l$};}
+\end{tikzpicture}
+\end{center}
+Now $r(x) \in \{0, -1\}$, with $r(x) = -1$ exactly when $t \le x^2$, and
+$r(y) \in \{0, 1\}$, with $r(y) = 1$ exactly when $t \le y^2$. Since
+$x^2 \le y^2$, the sum $r(x) + r(y)$ is nonzero exactly when
+$x^2 < t \le y^2$, and then it equals $1$. Since $y + x \ge 0$ and
+$y - x = \abs{y} + \abs{x}$,
+\begin{align*}
+  \E\bigl[\abs{r(x) + r(y)}\bigr]
+  &= \Pr[x^2 < t \le y^2] = y^2 - x^2\\
+  &= (y + x)(y - x) = \abs{x + y} \cdot \bigl(\abs{x} + \abs{y}\bigr) .
+  \qedhere
+\end{align*}
+\end{proof}
+
+\begin{proof}[Proof of (b)]
+Let $x$ be an eigenvector for $\beta_1$, so that by \eqref{L21:eq:sumquad}
+\[
+  \sum_{(i,j) \in E} (x_i + x_j)^2 = \beta_1 \sum_i d_i x_i^2 .
+\]
+\added{Scale $x$ so that $\max_i \abs{x_i} = 1$; then every $r(x_i)$ is
+defined.} By the definition of $r$,
+$\E \abs{r(x_i)} = \Pr[t \le x_i^2] = x_i^2$. \added{We use this in the last step
+below.} By \cref{L21:claim:rounding} and linearity of expectation, then the
+Cauchy--Schwarz inequality, then $(a + b)^2 \le 2 (a^2 + b^2)$, and finally
+$\sum_{(i,j) \in E} (x_i^2 + x_j^2) = \sum_i d_i x_i^2$,
+\begin{align*}
+  \E\Bigl[\sum_{(i,j) \in E} \abs{r(x_i) + r(x_j)}\Bigr]
+  &\le \sum_{(i,j) \in E} \abs{x_i + x_j} \cdot \bigl(\abs{x_i} + \abs{x_j}\bigr)\\
+  &\le \Bigl(\sum_{(i,j) \in E} (x_i + x_j)^2\Bigr)^{1/2}
+       \Bigl(\sum_{(i,j) \in E} \bigl(\abs{x_i} + \abs{x_j}\bigr)^2\Bigr)^{1/2}\\
+  &\le \Bigl(\beta_1 \sum_i d_i x_i^2\Bigr)^{1/2}
+       \Bigl(2 \sum_{(i,j) \in E} (x_i^2 + x_j^2)\Bigr)^{1/2}\\
+  &= \sqrt{2 \beta_1} \sum_i d_i x_i^2
+   = \sqrt{2 \beta_1}\; \E\Bigl[\sum_i d_i \abs{r(x_i)}\Bigr] .
+\end{align*}
+For $t \in (0, 1]$, let $N_t = \sum_{(i,j) \in E} \abs{r_t(x_i) + r_t(x_j)}$
+and $M_t = \sum_i d_i \abs{r_t(x_i)}$. \added{Choose $i^*$ with
+$\abs{x_{i^*}} = 1$. Then $r_t(x_{i^*}) \ne 0$ for every $t$, so
+$M_t \ge d_{i^*} > 0$.} The display says that
+$\E[N_t - \sqrt{2 \beta_1}\, M_t] \le 0$, so some $t$ has
+$N_t \le \sqrt{2 \beta_1}\, M_t$. For this $t$, the vector
+$(r_t(x_1), \dots, r_t(x_n))$ is nonzero, has entries in $\{0, \pm 1\}$, and
+its quotient in \eqref{L21:eq:betaG} is $N_t / M_t \le \sqrt{2 \beta_1}$.
+Hence $\beta(G) \le \sqrt{2 \beta_1}$.
+\end{proof}
+
+\subsection{Analysis of the algorithm}
+
+In this section we measure cuts by the objective of \cref{L21:def:maxcut},
+which counts every cut edge twice. For a graph $G$ with unit edge weights,
+let $\mathrm{Opt}(G) = 2 \operatorname{MaxCut}(G)$ be the maximum of the
+objective, and let $\mathrm{Alg}(G)$ be the objective value of the partition
+returned by $\mathrm{MCA}(G)$, a random variable. A uniformly random
+partition has expected objective value $\abs{E}$, since each edge is cut with
+probability $\tfrac12$ and then counts $2$.
+
+\begin{lemma}\label{L21:lem:opt}
+Let $G$ have unit edge weights, at least one edge, and no isolated vertices.
+Then
+\[
+  \mathrm{Opt}(G) \le \bigl(1 - \tfrac12 \beta_1\bigr)\, 2 \abs{E} .
+\]
+In particular, if $\mathrm{Opt}(G) \ge (1 - \varepsilon)\, 2 \abs{E}$, then
+$\beta_1 \le 2 \varepsilon$; and if $\beta_1 \ge 2 \varepsilon$, then
+$\mathrm{Opt}(G) \le (1 - \varepsilon)\, 2 \abs{E}$.
+\end{lemma}
+
+\begin{proof}
+Let $(L, R)$ be an optimal cut, so that $\mathrm{Opt}(G) = 2 \abs{E(L, R)}$,
+and view it as a partition with $C = \emptyset$. Then
+$\partial(L \cup R) = \emptyset$ and $\vol(L \cup R) = \vol(V) = 2 \abs{E}$.
+The edges not cut are those of $E(L)$ and $E(R)$, and their number is
+$\abs{E} - \abs{E(L, R)}$. Hence
+\[
+  \beta(G) \le \beta(L, R, \emptyset)
+  = \frac{2 \abs{E(L)} + 2 \abs{E(R)}}{2 \abs{E}}
+  = 1 - \frac{\mathrm{Opt}(G)}{2 \abs{E}} .
+\]
+By \cref{L21:thm:trevisan}, $\beta_1 \le 2 \beta(G)$, and the inequality
+follows. Both consequences are immediate.
+\end{proof}
+
+\begin{theorem}\label{L21:thm:ratio}
+Let $0 < \varepsilon < 1$ and
+$\rho = \min\bigl\{1 - 2 \sqrt{\varepsilon},\ \frac{1}{2 (1 - \varepsilon)}\bigr\}$.
+For every graph $G$ with unit edge weights,
+\[
+  \added{\E}\bigl[\mathrm{Alg}(G)\bigr] \ge \rho \cdot \mathrm{Opt}(G) .
+\]
+For $\varepsilon = 0.0554$ we have $\rho > 0.529$.
+\end{theorem}
+
+\begin{proof}
+\added{We use induction on the number of vertices. If $G$ has no edges, then
+$\mathrm{Opt}(G) = 0$ and there is nothing to prove. Isolated vertices change
+neither $\mathrm{Alg}(G)$ nor $\mathrm{Opt}(G)$, so we may assume that $G$
+has none.}
+
+\emph{Case 1: $\beta_1 \ge 2 \varepsilon$.} The algorithm returns a uniformly
+random partition, so $\E[\mathrm{Alg}(G)] = \abs{E}$. By \cref{L21:lem:opt},
+$\mathrm{Opt}(G) \le (1 - \varepsilon)\, 2 \abs{E}$, hence
+\[
+  \E\bigl[\mathrm{Alg}(G)\bigr] = \abs{E}
+  \ge \frac{\mathrm{Opt}(G)}{2 (1 - \varepsilon)}
+  \ge \rho \cdot \mathrm{Opt}(G) .
+\]
+Thus in this case the algorithm is a $\frac{1}{2 (1 - \varepsilon)}$-approximation.
+
+\emph{Case 2: $\beta_1 < 2 \varepsilon$.} By the upper bound of
+\cref{L21:thm:trevisan}, the algorithm finds a partition $L, R, C$ with
+\[
+  \beta(L, R, C) \le \sqrt{2 \beta_1} \le 2 \sqrt{\varepsilon} .
+\]
+Let $S = L \cup R$, and let $(L', R') = \mathrm{MCA}(G[C])$, so that
+$L' \cup R' = C$. The algorithm compares the two candidates
+$(L \cup L', R \cup R')$ and $(L \cup R', R \cup L')$. Every edge of
+$E(L, R)$ is cut by both. An edge of $E(C)$ is cut by both if $(L', R')$
+cuts it, and by neither otherwise. The edges of $E(L)$ and $E(R)$ are cut by
+neither. Every edge of $E(S, C)$ is cut by exactly one of the two: for
+example, an edge between $L$ and $L'$ is cut only by the second candidate,
+and an edge between $L$ and $R'$ only by the first. Hence the objective
+values of the two candidates add up to
+$2 \bigl(2 \abs{E(L, R)} + \abs{E(S, C)}\bigr) + 2\, \mathrm{Alg}(G[C])$,
+and the better one has at least half of this:
+\[
+  \mathrm{Alg}(G) \ge X + \mathrm{Alg}(G[C]),
+  \qquad X = 2 \abs{E(L, R)} + \abs{E(S, C)} .
+\]
+On the other hand, an optimal cut of $G$ restricted to $C$ is a cut of
+$G[C]$, and the edges outside $E(C)$ contribute at most $2$ each, so
+\[
+  \mathrm{Opt}(G) \le Y + \mathrm{Opt}(G[C]),
+  \qquad Y = 2 \abs{E(L)} + 2 \abs{E(R)} + 2 \abs{E(L, R)} + 2 \abs{E(S, C)} .
+\]
+
+We now show that $X \ge (1 - 2 \sqrt{\varepsilon})\, Y$. Since
+$\vol(S) = 2 \abs{E(L)} + 2 \abs{E(R)} + 2 \abs{E(L, R)} + \abs{E(S, C)}$ and
+$\partial S = E(S, C)$,
+\[
+  2 \sqrt{\varepsilon} \ge \beta(L, R, C)
+  = \frac{2 \abs{E(L)} + 2 \abs{E(R)} + \abs{E(S, C)}}{\vol(S)}
+  = 1 - \frac{2 \abs{E(L, R)}}{\vol(S)} .
+\]
+Hence
+\[
+  1 - 2 \sqrt{\varepsilon} \le q \coloneqq \frac{2 \abs{E(L, R)}}{\vol(S)}
+  = \frac{\abs{E(L, R)}}
+    {\abs{E(L)} + \abs{E(R)} + \abs{E(L, R)} + \frac12 \abs{E(S, C)}} .
+\]
+Here $\vol(S) > 0$ because $S \ne \emptyset$, and $q \mathrel{\added{\le}} 1$.
+If $a / b \le 1$ with $b > 0$ and $c \ge 0$, then
+$(a + c)/(b + c) \ge a / b$; adding $\frac12 \abs{E(S, C)}$ to the numerator
+and the denominator of $q$ therefore gives
+\[
+  \frac{X}{Y}
+  = \frac{\abs{E(L, R)} + \frac12 \abs{E(S, C)}}
+    {\abs{E(L)} + \abs{E(R)} + \abs{E(L, R)} + \abs{E(S, C)}}
+  \ge q \ge 1 - 2 \sqrt{\varepsilon} \ge \rho .
+\]
+\added{Finally, $C$ has fewer vertices than $G$, so the induction hypothesis
+gives $\E[\mathrm{Alg}(G[C])] \ge \rho \cdot \mathrm{Opt}(G[C])$.} Since $X$
+and $Y$ are determined by $G$,
+\[
+  \E\bigl[\mathrm{Alg}(G)\bigr] \ge X + \E\bigl[\mathrm{Alg}(G[C])\bigr]
+  \ge \rho Y + \rho \cdot \mathrm{Opt}(G[C]) \ge \rho \cdot \mathrm{Opt}(G) .
+\]
+
+For $\varepsilon = 0.0554$, we have $1 - 2 \sqrt{\varepsilon} = 0.52926\ldots$
+and $\frac{1}{2 (1 - \varepsilon)} = 0.52932\ldots$, so $\rho > 0.529$.
+\end{proof}
+
+The two terms of $\rho$ are nearly equal at $\varepsilon = 0.0554$: a larger
+$\varepsilon$ improves the random-cut case and worsens the recursive case. A
+better ratio, $0.614$, is known. Soto~\cite{soto2015improved} showed
+that Trevisan's algorithm achieves it.

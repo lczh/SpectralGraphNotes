@@ -1,0 +1,385 @@
+\section{Components of the Fast Laplacian Solver (Solver Chain)}\label{ch:L24}
+\chaptersource{Lecture of April 1, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture takes apart the solver of \cref{ch:L23} and explains why each
+component is there. A recursive solver needs a chain of graphs in which
+every graph is a good preconditioner for the previous one and is much
+cheaper to solve. Sparsification alone cannot produce such a chain, because
+a sparsifier of a connected graph keeps at least $n - 1$ edges. Instead we
+keep a spanning tree, scale it up, and sample only the nontree edges, using
+the tree to estimate their resistances. When samples are not combined, every
+sampled edge has the same small stretch, and the number of nontree edges
+then falls geometrically along the chain. Finally, we eliminate vertices of
+degree one and two, so that the number of vertices falls as well, and we
+check that elimination keeps the tree low stretch.
+
+\subsection{Components of a fast Laplacian solver}
+
+Throughout this lecture, graphs are connected and have positive edge
+weights, and parallel edges are allowed. We use the conventions of
+\cref{ch:L23}: a graph is identified with its Laplacian, so $G \preceq H$
+means $L_G \preceq L_H$, the graph $G + H$ has Laplacian $L_G + L_H$, and
+$c T$ is $T$ with all weights multiplied by $c > 0$. The relative condition
+number is $\kappa(G, H) = \sigma(G / H)\, \sigma(H / G)$, where
+$\sigma(G / H)$ is the least $\tau$ with $G \preceq \tau H$
+(\cref{ch:L17}). The stretch $\Stretch_T$ and the tree resistance $\ER_T$
+are as in \cref{ch:L23}.
+
+Our goal is a \emph{recursive} iterative solver: given a graph $G$ and a
+vector $b$, solve $L_G x = b$ approximately. The idea is to construct a
+sequence of graphs $G = G_0, G_1, \dots, G_\ell$, a \emph{solver chain},
+such that
+\begin{enumerate}
+  \item $\kappa(G_i, G_{i+1})$ is small;
+  \item solving systems in $L_{G_{i+1}}$ is much easier than solving systems
+    in $L_{G_i}$, in the sense that
+  \[
+    \#\text{iterations}(G_i, G_{i+1}) \le
+    \mathrm{Size}(G_i) / \mathrm{Size}(G_{i+1}) ,
+  \]
+  where $\#\text{iterations}(G_i, G_{i+1})$ is the number of iterations
+  that a solve in $G_i$ performs with preconditioner $G_{i+1}$, and
+  \added{$\mathrm{Size}(G_i)$ is the number of vertices plus the number of
+  edges of $G_i$}.
+\end{enumerate}
+
+\begin{remark}
+\added{Condition 2 keeps the total work under control. Write $q_i$ for
+$\#\text{iterations}(G_i, G_{i+1})$. A solve in $G_i$ costs
+$O(\mathrm{Size}(G_i))$ per iteration plus one solve in $G_{i+1}$ per
+iteration, so level $j$ of the chain is entered $q_0 \cdots q_{j-1}$ times.
+By condition 2, $q_0 \cdots q_{j-1} \le \mathrm{Size}(G_0) /
+\mathrm{Size}(G_j)$, so the work at level $j$, not counting the recursive
+calls, is $O(q_j \mathrm{Size}(G_0))$. The total work is therefore
+$O\bigl(\mathrm{Size}(G_0) \sum_j q_j\bigr)$.}
+\end{remark}
+
+A first goal is to make the edge count decrease along the chain. By the
+theorem of Spielman and Srivastava~\cite{spielman2011graph}
+(\cref{ch:L08}), every graph has a spectral sparsifier with
+$m = O(n \log n)$ edges. If we did not care about the time to construct the
+solver chain, the sparsifiers of Batson, Spielman and
+Srivastava~\cite{batson2012twice} would get us down to $m = O(n)$. Here
+sparsification gets stuck. We would like a sparsifier $H$ with
+$m < n - 1$ edges, but then $H$ is not even connected. Then the kernel of
+$L_H$ has dimension at least $2$, while the kernel of $L_G$ is spanned by
+$\one$, so no $\tau$ satisfies $G \preceq \tau H$.
+
+\subsection{Ultra sparsifiers}
+
+\begin{definition}\label{L24:def:ultra}
+Let $G$ be a graph with $n$ vertices, and let $\kappa \ge 1$. A pair
+$(H, T)$ is an \emph{ultra-sparsifier} of $G$ with condition number at
+most $\kappa$ if
+\begin{enumerate}
+  \item $V(H) = V(G)$;
+  \item $T$ is a spanning tree of $H$;
+  \item $\kappa(G, H) \le \kappa$;
+  \item $\abs{E(H) \setminus E(T)} = o(n)$.
+\end{enumerate}
+\end{definition}
+
+Condition 4, and the requirement that $\kappa$ be small, refer to a family
+of graphs with $n \to \infty$.
+
+\begin{lemma}\label{L24:lem:dilate}
+Let $T$ be a spanning tree of $G$ and let $k \ge 1$. Then
+\begin{enumerate}
+  \item $k \cdot \Stretch_{kT}\bigl(E(G) \setminus E(T)\bigr) =
+    \Stretch_T\bigl(E(G) \setminus E(T)\bigr)$;
+  \item $H = G + (k - 1) T$ satisfies $G \preceq H \preceq k G$, so
+    $\kappa(G, H) \le k$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Multiplying every tree weight by $k$ divides every tree resistance by $k$,
+so $\ER_{kT}(e) = \ER_T(e) / k$ for every edge $e$; this gives part~1. For
+part~2, $H - G = (k - 1) T \succeq 0$, and $kG - H = (k - 1)(G - T) \succeq 0$
+because $G - T$ is the graph of the nontree edges. Hence
+$\sigma(G / H) \le 1$ and $\sigma(H / G) \le k$.
+\end{proof}
+
+Until now we have sampled all edges. For these solvers we sample only the
+nontree edges, and we use the tree to estimate their resistances.
+\added{The tree resistances are upper estimates: $\ER_G(e) \le \ER_T(e)$ by
+Rayleigh's monotonicity law (\cref{ch:L03}), since $T$ is a subgraph of
+$G$. This is what makes the sampling of \cref{ch:L23} work.}
+
+Let \added{$n \ge 3$, so that $\log^2 n \ge 1$}, and suppose that $T$ is a
+low-stretch spanning tree with
+$\Stretch_T\bigl(E(G) \setminus E(T)\bigr) = m \log n$; this is the bound of
+\cref{ch:L23} without its $(\log\log n)^3$ factor. Consider
+\[
+  H' = G + \bigl(\log^2 n \added{{} - 1}\bigr)\, T ,
+  \qquad
+  T' = (\log^2 n)\, T ,
+\]
+so that $T'$ is the tree of $H'$. By \cref{L24:lem:dilate} with
+$k = \log^2 n$,
+\begin{enumerate}
+  \item $\Stretch_{T'}\bigl(E(H') \setminus E(T)\bigr)
+    = m \log n / \log^2 n = m / \log n$;
+  \item $\kappa(G, H') \mathrel{\added{\le}} \log^2 n$.
+\end{enumerate}
+
+If we now sample the nontree edges of $H'$, using resistances estimated
+with $T'$, that is, if we let $H = \mathrm{Sample}(H', T')$ as in
+\cref{ch:L23}, we get
+\begin{enumerate}
+  \item $\lceil C_s (m / \log n) \log n \log(1/\delta) \rceil
+    = O(m)$ nontree edges, since $\delta$ is a constant;
+  \item $\kappa(H', H) \le 3$ with probability at least $\frac12$
+    (\cref{ch:L23})\added{, under the conditions on $s$, $C_s$, $\delta$
+    and $n$ in \cref{L23:claim:phase1}, with $s = m / \log n$}.
+\end{enumerate}
+Combining tree dilation with sampling, we get, when the event in item 2
+occurs:
+\begin{enumerate}
+  \item $\kappa(G, H) \le \kappa(G, H')\, \kappa(H', H) \le 3 \log^2 n$;
+  \item the number of nontree edges is $O(m)$;
+  \item $\Stretch_{T'}\bigl(E(H) \setminus E(T)\bigr) \le m / \log n$: by
+    \cref{L24:claim:trick}, each of the $N$ samples has stretch $s/N$, where
+    $s = \Stretch_{T'}\bigl(E(H') \setminus E(T)\bigr) = m / \log n$, so
+    their total stretch is $s$.
+\end{enumerate}
+If we do not combine samples but keep a multigraph, then in addition:
+\begin{enumerate}[resume]
+  \item every nontree sample $\hat{e}$ has
+    $\Stretch_{T'}(\hat{e}) = s/N \le 1 / (C_s \log n \log(1/\delta))$, which
+    is $O(1 / \log n)$.
+\end{enumerate}
+
+\subsection{The critical trick to get a one-log solver}
+
+This is the critical trick of \cref{ch:L23}, in the notation of its
+sampling algorithm $\mathrm{Sample}(G, T)$: the nontree edge $e$ is sampled
+with probability $p_e = w_e \ER_T(e) / s$, where
+$s = \Stretch_T\bigl(E(G) \setminus E(T)\bigr)$, and
+$N = \lceil C_s\, s \log n \log(1/\delta) \rceil$ samples are drawn.
+
+\begin{claim}\label{L24:claim:trick}
+Let $\hat{e}$ be a sampled copy of a nontree edge $e$ in the graph returned
+by $\mathrm{Sample}(G, T)$, with its normalized weight
+$w_{\hat{e}} = \frac{w_e}{N p_e}$. Then
+\[
+  \Stretch_T(\hat{e}) = \frac{s}{N} \le \frac{1}{C_s \log n \log(1/\delta)} .
+\]
+\end{claim}
+
+\begin{proof}
+Since $p_e = w_e \ER_T(e) / s$,
+\[
+  w_{\hat{e}} = \frac{w_e}{p_e} \cdot \frac1N
+  = \frac{w_e\, s}{w_e \ER_T(e)} \cdot \frac1N = \frac{s}{N \ER_T(e)} ,
+\]
+where the factor $w_e$ cancels. Hence
+$\Stretch_T(\hat{e}) = w_{\hat{e}} \ER_T(e) = s/N$, and
+$N \ge C_s\, s \log n \log(1/\delta)$ gives the bound.
+\end{proof}
+
+\subsection{Phase II of the solver chain construction}
+
+The solver chain starts with $(G_1, T_1) = (H, T')$, where $H$ and $T'$ are
+as above, so $T_1$ is the spanning tree of $G_1$ with its weights in $G_1$.
+Along the chain, the following decrease exponentially:
+\begin{enumerate}
+  \item the number of nontree edges;
+  \item the number of vertices, once vertices of degree one and two are
+    eliminated (\cref{L24:thm:deg12}).
+\end{enumerate}
+
+Fix a constant $t > 1$. To get $G_2$:
+\begin{enumerate}
+  \item dilate the tree: let $H'_1 = G_1 \added{{} + (t - 1)\, T_1}$, whose
+    tree is $T_2 = t T_1$;
+  \item sample: let $G_2 = \mathrm{Sample}(H'_1, T_2)$, that is, sample the
+    nontree edges of $H'_1$ using resistance estimates from $T_2$. The tree
+    of $G_2$ is $T_2$.
+\end{enumerate}
+By \cref{L24:claim:trick}, the nontree edges of $G_1$ are samples of stretch
+at most $1 / (C_s \log n \log(1/\delta))$ with respect to $T_1$. The
+analysis of Phase~2 in \cref{ch:L23}, with $k = t$, therefore gives:
+\begin{enumerate}
+  \item $\abs{E(G_2) \setminus E(T)} \le
+    \bigl\lceil \abs{E(G_1) \setminus E(T)} / t \bigr\rceil$;
+  \item $\kappa(G_1, G_2) \le 3t$ \added{with high probability};
+  \item preconditioned Chebyshev iteration $\mathrm{Pre\text{-}Cheb}(G_1, G_2)$
+    needs $O(\sqrt{t})$ iterations per constant factor of error reduction
+    (\cref{ch:L14,ch:L17}).
+\end{enumerate}
+
+We compute $G_3$ from $G_2$ in the same way, and so on\added{, as long as
+at least $\sqrt{n}$ nontree edges remain, as in Phase~2 of \cref{ch:L23}}.
+Thus each step
+divides the number of nontree edges by about $t$: by item~1, a graph with
+$m'$ nontree edges is followed by one with at most $\lceil m'/t \rceil$.
+\added{With $t = 4$}, the count shrinks to at most $\lceil m'/4 \rceil$,
+about $\frac14$ of its value, at each step.
+
+The vertex count, however, does not change: every $G_i$ contains a spanning
+tree on all $n$ vertices. The idea is therefore to pivot out the vertices of
+degree one and two between each $G_i$ and $G_{i+1}$.
+
+\subsection{Removing degree one and two nodes using Gaussian elimination}
+
+\begin{theorem}\label{L24:thm:deg12}
+Let $G$ be a multigraph with \added{$n \ge 2$} vertices, let $T$ be a
+spanning tree of $G$, and let $m$ be the number of nontree edges. If no
+vertex of $G$ has degree one or two, counting parallel edges with
+multiplicity, then $n \le 2m$.
+\end{theorem}
+
+\begin{proof}
+This is the theorem on degree one and two nodes in \cref{ch:L23}, and the
+proof is the same. Let $n_1$, $n_2$ and $n_3$ be the numbers of vertices of
+degree $1$, $2$ and at least $3$ in $T$. A tree with $n \ge 2$ vertices has
+$n_1 \ge n_3 + 2$ leaves, so $n \le 2 n_1 + n_2$. Every vertex has degree at
+least $3$ in $G$, so each leaf of $T$ is an endpoint of at least two nontree
+edges and each vertex of degree $2$ in $T$ of at least one. Hence
+$2m \ge 2 n_1 + n_2 \ge n$.
+\end{proof}
+
+The full algorithm pivots out vertices of degree one and two after each
+level of Phase~2.
+
+\subsection{We must check that the spanning tree is low stretch}
+
+Eliminating a vertex changes the graph and its spanning tree, so we must
+check that the tree remains low stretch. In the figures below, tree edges are
+drawn solid and blue, and nontree edges dashed and red; the loose ends
+stand for the rest of the graph.
+
+\begin{enumerate}
+  \item A vertex of degree one is joined to the rest of the graph by a
+    single edge, which is a tree edge, since $T$ spans the graph:
+  \begin{center}
+  \begin{tikzpicture}[thick,
+      tr/.style={blue!75!black, line width=1.4pt},
+      nt/.style={red!80!black, dashed},
+      v/.style={circle,fill,inner sep=1.2pt}]
+    \node[v,label=above:$v$] (u) at (0,0.9) {};
+    \node[v] (c) at (0,0) {};
+    \node[v] (a) at (-0.75,-0.6) {};
+    \node[v] (b) at (0.75,-0.75) {};
+    \node[v] (d) at (0.4,-1.7) {};
+    \draw[tr] (u) -- (c);
+    \draw[tr] (c) -- (a);
+    \draw[tr] (c) -- (b) -- (d);
+    \draw[nt] (c) .. controls (-0.9,0.6) and (-1.3,-0.3) .. (a);
+    \draw[nt] (c) .. controls (0.9,0.6) and (1.4,-0.3) .. (b);
+    \draw[nt] (c) .. controls (-0.4,-0.6) and (-0.3,-1.4) .. (d);
+  \end{tikzpicture}
+  \end{center}
+  \item A vertex $v$ of degree two has two edges, and at least one of them is
+    a tree edge, since $T$ connects $v$ to the other vertices. There are two
+    cases. In case~a) both edges are tree edges, and eliminating $v$
+    replaces the tree path $u, v, u'$ by a single tree edge $(u, u')$. In
+    case~b) the edge $(v, u)$ is a tree edge and the edge $(v, u')$ is a
+    nontree edge; if $u' \ne u$, as in the figure, eliminating $v$ replaces
+    them by a single nontree edge $(u, u')$.
+  \begin{center}
+  \begin{tikzpicture}[thick,
+      tr/.style={blue!75!black, line width=1.4pt},
+      nt/.style={red!80!black, dashed},
+      v/.style={circle,fill,inner sep=1.2pt}]
+    \node at (-1.2,-0.75) {a)};
+    \node[v,label=left:$u$] (t) at (0,0) {};
+    \node[v,label=left:$v$] (m) at (0,-0.75) {};
+    \node[v,label=left:$u'$] (b) at (0,-1.5) {};
+    \draw[tr] (t) -- (m) -- (b);
+    \draw[nt] (t) .. controls (0.9,-0.3) and (0.9,-1.2) .. (b);
+    \draw[nt] (t) .. controls (0.25,0.25) and (0.35,0.5) .. (0.3,0.7);
+    \draw[nt] (b) .. controls (0.3,-1.7) and (0.45,-1.95) .. (0.45,-2.2);
+    \draw[-{Implies},double distance=1.5pt] (1.5,-0.75) -- (2.2,-0.75);
+    \node[v,label=left:$u$] (t2) at (3,-0.35) {};
+    \node[v,label=left:$u'$] (b2) at (3,-1.15) {};
+    \draw[tr] (t2) -- (b2);
+    \draw[nt] (t2) .. controls (3.6,-0.4) and (3.6,-1.1) .. (b2);
+    \draw[nt] (t2) .. controls (3.25,-0.15) and (3.35,0.1) .. (3.3,0.35);
+    \draw[nt] (b2) .. controls (3.3,-1.35) and (3.45,-1.6) .. (3.45,-1.8);
+    \begin{scope}[xshift=6cm]
+    \node at (-1.2,-0.75) {b)};
+    \node[v,label=left:$u$] (t) at (0,0) {};
+    \node[v,label=left:$v$] (m) at (0,-0.75) {};
+    \node[v,label=left:$u'$] (b) at (0,-1.5) {};
+    \draw[tr] (t) -- (m);
+    \draw[nt] (m) -- (b);
+    \draw[nt] (t) .. controls (0.9,-0.3) and (0.9,-1.2) .. (b);
+    \draw[nt] (t) .. controls (-0.3,0.25) and (-0.6,0.5) .. (-0.8,0.6);
+    \draw[nt] (b) .. controls (-0.3,-1.7) and (-0.4,-2.0) .. (-0.4,-2.2);
+    \draw[-{Implies},double distance=1.5pt] (1.5,-0.75) -- (2.2,-0.75);
+    \node[v,label=left:$u$] (t2) at (3,-0.35) {};
+    \node[v,label=left:$u'$] (b2) at (3,-1.15) {};
+    \draw[nt] (t2) -- (b2);
+    \draw[nt] (t2) .. controls (3.7,-0.3) and (3.7,-1.2) .. (b2);
+    \draw[nt] (t2) .. controls (2.75,-0.1) and (2.5,0.15) .. (2.3,0.25);
+    \draw[nt] (b2) .. controls (2.75,-1.35) and (2.65,-1.7) .. (2.65,-1.9);
+    \end{scope}
+  \end{tikzpicture}
+  \end{center}
+\end{enumerate}
+
+\begin{proposition}\label{L24:prop:elim}
+\added{Let $G$ be a multigraph on $n \ge 3$ vertices with a spanning tree
+$T$, and let $v$ be a vertex of degree one or two in $G$. Eliminating $v$,
+that is, replacing $L_G$ by its Schur complement onto $V \setminus \{v\}$,
+gives the Laplacian of a graph $G'$ on $V \setminus \{v\}$ with a spanning
+tree $T'$ such that
+\[
+  \Stretch_{T'}\bigl(E(G') \setminus E(T')\bigr)
+  \le \Stretch_T\bigl(E(G) \setminus E(T)\bigr) .
+\]
+In cases~1 and~a), the stretch of every remaining nontree edge is
+unchanged.}
+\end{proposition}
+
+\begin{proof}
+\added{For each vertex $x \ne v$, let $a_x$ be the total weight of the edges
+between $v$ and $x$, let $a$ be the vector of these weights, and let
+$d_v = \sum_x a_x$. With $v$ ordered last,
+\[
+  L_G = \begin{pmatrix} L_{G - v} + \diag(a) & -a \\ -a^{\top} & d_v
+  \end{pmatrix} ,
+\]
+so the Schur complement onto $V \setminus \{v\}$ is
+$L_{G - v} + \diag(a) - a a^{\top} / d_v$. The matrix
+$\diag(a) - a a^{\top} / d_v$ is the Laplacian of the graph on the neighbors
+of $v$ in which any two neighbors $x \ne y$ are joined by an edge of weight
+$a_x a_y / d_v$; it is $0$ if $v$ has a single neighbor. Hence $G' = G - v$
+if $v$ has a single neighbor. If $v$ has two distinct neighbors $u$ and
+$u'$, joined to $v$ by edges of weights $a_u$ and $a_{u'}$, then $G'$ is
+$G - v$ plus an edge $(u, u')$ of weight $a_u a_{u'} / (a_u + a_{u'})$, whose
+resistance $1/a_u + 1/a_{u'}$ equals that of the path $u, v, u'$.
+
+\emph{Case 1: $v$ has degree one.} Its edge is a tree edge and $v$ is a leaf
+of $T$. Let $T' = T - v$. A tree path between two vertices other than $v$
+does not pass through the leaf $v$, so $\ER_{T'}(x, y) = \ER_T(x, y)$ for all
+$x, y \ne v$. The nontree edges of $G'$ are those of $G$, with the same
+stretch.
+
+\emph{Case a): both edges at $v$ are tree edges.} Their other endpoints $u$
+and $u'$ are distinct, since $T$ has no parallel edges. Let
+$T' = T - v + (u, u')$, a spanning tree of $G'$. For $x, y \ne v$, the path
+from $x$ to $y$ in $T'$ is the path in $T$, with $u, v, u'$ replaced by the
+edge $(u, u')$ if it passes through $v$; since the two have the same
+resistance, $\ER_{T'}(x, y) = \ER_T(x, y)$. Again the nontree edges keep
+their stretch.
+
+\emph{Case b): the edge $(v, u)$ of weight $a$ is a tree edge and the edge
+$(v, u')$ of weight $b$ is a nontree edge.} Then $v$ is a leaf of $T$; let
+$T' = T - v$. As in Case~1, the nontree edges of $G$ other than $(v, u')$
+keep their stretch. If $u' = u$, the edge $(v, u')$ disappears and there is
+no new edge. If $u' \ne u$, the new edge $(u, u')$ of weight $ab/(a + b)$ is
+a nontree edge of $G'$. The tree path from $v$ to $u'$ is the edge $(v, u)$
+followed by the tree path from $u$ to $u'$, so
+$\ER_T(v, u') = 1/a + \ER_T(u, u')$. Hence the new edge has stretch
+\[
+  \frac{ab}{a + b} \ER_{T'}(u, u') \le b\, \ER_T(u, u')
+  \le b \Bigl(\frac1a + \ER_T(u, u')\Bigr) = b\, \ER_T(v, u') ,
+\]
+which is the stretch of the edge $(v, u')$ that it replaces.
+
+In every case the total stretch of the nontree edges does not increase.}
+\end{proof}

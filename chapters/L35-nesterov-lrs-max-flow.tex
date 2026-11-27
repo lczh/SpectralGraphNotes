@@ -1,0 +1,372 @@
+\section{Nesterov's Gradient Method and the LRS Approximate Max-Flow Algorithm}\label{ch:L35}
+\chaptersource{Lecture of May 1, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+This lecture presents Nesterov's accelerated gradient
+method~\cite{nesterov1983method} and uses it to speed up the gradient
+descent of \cref{ch:L34}, which gives the approximate
+maximum flow algorithm of Lee, Rao and Srivastava \cite{lee2013new}. We
+define the two constants of a convex function that govern gradient methods,
+the Lipschitz constant of the gradient and the strong convexity constant,
+and compute them for quadratic functions. We state Nesterov's iteration
+bounds with and without strong convexity, and compare the method with
+Chebyshev's method (\cref{L14:sec:chebyshev}). Applied to the squared
+overflow with exact Laplacian solves, the bound without strong convexity yields a flow within capacity
+of value at least $(1 - 2\varepsilon) F$ after
+$O\bigl(\varepsilon^{-1} \sqrt{m/F}\bigr)$ gradient steps, each of which
+costs one Laplacian solve.
+
+\subsection{Nesterov's gradient method}
+
+In this subsection and the next, $f \colon \R^m \to \R$ is a convex,
+differentiable function with a gradient oracle, which returns $\nabla f(y)$
+for any $y \in \R^m$. Given the oracle, two constants of $f$ and a starting
+point $y_0 \in \R^m$, the method computes $\min_{y \in \R^m} f(y)$
+approximately.
+
+\begin{definition}\label{L35:def:constants}
+The gradient of $f$ is \emph{$C_L$-Lipschitz} if
+\[
+  \norm{\nabla f(y) - \nabla f(z)}_2 \le C_L \norm{y - z}_2
+  \qquad \text{for all } y, z \in \R^m ,
+\]
+and the least such $C_L$ is the \emph{Lipschitz $\nabla$ constant} of $f$.
+The function $f$ is \emph{$C_{sc}$-strongly convex} if
+\[
+  \ip{\nabla f(y) - \nabla f(z)}{y - z} \ge \added{C_{sc}}
+  \norm{y - z}_2^2
+  \qquad \text{for all } y, z \in \R^m ,
+\]
+and the largest such $C_{sc}$ is the \emph{strong convexity} constant of
+$f$.
+\end{definition}
+
+\begin{example}\label{L35:ex:quadratic}
+Let $f(x) = \frac12 x^{\top} A x$, where $A$ is symmetric positive
+definite, so that $\nabla f(x) = Ax$. Setting $x = y - z$, the Lipschitz
+condition becomes
+\[
+  \norm{Ax}_2 \le C_L \norm{x}_2 \qquad \text{for all } x \in \R^m ,
+\]
+so the Lipschitz $\nabla$ constant is $C_L = \lmax(A)$. Similarly, the
+strong convexity condition becomes
+\[
+  \frac{x^{\top} A x}{x^{\top} x} \ge \added{C_{sc}}
+  \qquad \text{for all } x \ne 0 ,
+\]
+so the strong convexity constant is \added{$C_{sc} = \lmin(A)$}.
+
+An orthogonal change of variables $x = Qu$, with $A = Q \Lambda Q^{\top}$,
+turns $f$ into $\frac12 u^{\top} \Lambda u$ and preserves norms, so it
+changes neither constant. Hence we may assume that $A$ is diagonal, for
+example
+\[
+  A = \begin{pmatrix} a & 0 \\ 0 & b \end{pmatrix}, \quad a \ge b > 0,
+  \qquad
+  f(x) = \tfrac12 \bigl( a x_1^2 + b x_2^2 \bigr), \qquad
+  \nabla f(x) = (a x_1, b x_2) ,
+\]
+with $C_L = a$ and $C_{sc} = b$.
+\end{example}
+
+\subsection{Nesterov's algorithm}
+
+\begin{theorem}\label{L35:thm:nesterov}
+There exists a $2$-term recurrence, \cref{L35:alg:nesterov} below, with the
+following properties. Let the gradient of $f$ be $C_L$-Lipschitz, let
+$y_0 \in \R^m$, let \added{$y^*$ be a minimizer of $f$}, and let
+$\varepsilon > 0$.
+\begin{enumerate}[label=\Alph*)]
+  \item If $f$ is $C_{sc}$-strongly convex with $C_{sc} > 0$, then for
+  every integer
+  \[
+    T \ge \sqrt{\frac{C_L}{C_{sc}}}
+        \ln\Bigl( \added{\frac{C_L \norm{y_0 - y^*}_2^2}{\varepsilon}}
+        \Bigr) ,
+  \]
+  the algorithm returns after $T$ iterations a point $y_T$ with
+  $f(y_T) - f(y^*) \le \varepsilon$.
+  \item Without strong convexity, run with $C_{sc} = 0$. Then for every
+  integer
+  \[
+    T \ge \added{\sqrt{\frac{2 C_L}{\varepsilon}}} \,
+    \norm{y_0 - y^*}_2 ,
+  \]
+  the algorithm returns after $T$ iterations a point $y_T$ with
+  $f(y_T) - f(y^*) \le \varepsilon$.
+\end{enumerate}
+\end{theorem}
+
+We state this theorem without proof. The bounds in~A) and~B) follow from
+\cite[Theorem~3.18]{bubeck2015convex} and
+\cite[Theorem~4.4]{beck2009fast}, respectively.
+
+\begin{theorem}\label{L35:thm:chebyshev}
+\added{Let $f(x) = \frac12 x^{\top} A x$ with $A$ symmetric positive
+definite. Nesterov's method with $C_L = \lmax(A)$ and $C_{sc} = \lmin(A)$
+is, like Chebyshev's method, a $2$-term recurrence, and both reach
+$f(y_k) \le \varepsilon \lmax(A) \norm{y_0}_2^2$ within
+$O\bigl(\sqrt{\lmax(A)/\lmin(A)} \, \ln(1/\varepsilon)\bigr)$ iterations.}
+\end{theorem}
+
+\begin{remark}
+\added{The two methods are not identical. With $\kappa = \lmax(A) /
+\lmin(A)$, Chebyshev's method contracts the error along the slowest
+eigenvector by about $(\sqrt{\kappa} - 1)/(\sqrt{\kappa} + 1) \approx 1 -
+2/\sqrt{\kappa}$ per step, and Nesterov's method by about $1 -
+1/\sqrt{\kappa}$.}
+\end{remark}
+
+\begin{algorithm}[$\mathrm{Nesterov}(f, \nabla f, C_L, C_{sc}, y_0)$]
+\label{L35:alg:nesterov}
+Set $z_1 = y_0$ and $a_1 = 1$. For $k = 1$ to $T$, the number of
+iterations:
+\begin{enumerate}
+  \item Set $y_k = z_k - \dfrac{1}{C_L} \nabla f(z_k)$.
+  \item If $C_{sc} > 0$, set
+  \[
+    z_{k+1} = y_k + \frac{\sqrt{C_L} - \sqrt{C_{sc}}}
+                         {\sqrt{C_L} + \sqrt{C_{sc}}}
+              \, (y_k - y_{k-1}) .
+  \]
+  \item If $C_{sc} = 0$, set
+  \[
+    a_{k+1} = \Bigl( 1 + \sqrt{4 a_k^2 + 1} \Bigr) \Big/ 2
+    \qquad\text{and}\qquad
+    z_{k+1} = y_k + \frac{a_k - 1}{a_{k+1}} \, (y_k - y_{k-1}) .
+  \]
+\end{enumerate}
+Return $y_T$.
+\end{algorithm}
+
+\subsection{The LRS approximate max flow algorithm
+  \texorpdfstring{\cite{lee2013new}}{[LRS13]}}
+
+We use the notation of \cref{ch:L34}: the graph $G$ with $m$ edges, unit
+capacities and the vertices $s$ and $t$; the boundary map $B$ and the
+Laplacian $L = B B^{\top}$; the affine space $\mathcal{Z}_F$ of flows of
+value $F$ and the circulations $C$; the box $B^m_\infty$; the projection
+$\Pi = B^{\top} L^{\dagger} B$ onto potential flows, with $\Pi^{\perp} = I - \Pi$;
+the overflow $\mathrm{over}(y) = y - \mathrm{Proj}(y, B^m_\infty)$; and
+$\Phi(y) = \frac12 \norm{\mathrm{over}(y)}_2^2$.
+
+\begin{algorithm}[$\mathrm{LRS\ MaxFlow}(G\colon \text{graph};\
+  F > 0\colon \text{flow value};\ \varepsilon > 0)$]
+\label{L35:alg:lrs}
+\leavevmode
+\begin{enumerate}
+  \item Find the potential flow $y_0 \in \mathcal{Z}_F$ of value $F$ (the
+  electrical flow $f_p$ of \cref{ch:L34}).
+  \item Run Nesterov with the following settings:
+  \begin{enumerate}
+    \item starting from $y_0$;
+    \item $f = \Phi(y) = \frac12 \norm{\mathrm{over}(y)}_2^2$ restricted to
+    $\mathcal{Z}_F$;
+    \item compute $\nabla f$ by
+    \[
+      \nabla f(y) = \Pi^{\perp} \nabla \Phi(y)
+      = (I - B^{\top} L^{\dagger} B) \, \mathrm{over}(y) ;
+    \]
+    \item $C_L = 1$ and $C_{sc} = 0$;
+    \item $T = \Bigl\lceil \dfrac{2}{\varepsilon} \sqrt{\dfrac{m}{F}}
+    \Bigr\rceil$;
+    \item return $y_T \in \mathcal{Z}_F$.
+  \end{enumerate}
+  \item Rescale $y_T$ to
+  $\tilde{y}_T = \bigl( \frac{1}{1 + \varepsilon} \bigr) y_T$.
+  \item Make $\tilde{y}_T$ into $\bar{y}_T \in B^m_\infty$ by draining off
+  the overflow (\cref{L35:sec:drain}).
+  \item Return $\bar{y}_T$.
+\end{enumerate}
+\end{algorithm}
+
+Every gradient $\nabla f(y)$ lies in $C$, so all the iterates of
+Nesterov's method stay in $\mathcal{Z}_F$, and the method runs on $f$ as a
+function on the affine space $\mathcal{Z}_F$.
+
+\subsection{Main theorem}
+
+\begin{theorem}\label{L35:thm:main}
+If $F$ is feasible, that is, if $G$ has a combinatorial flow of value $F$,
+then LRS MaxFlow returns a combinatorial flow $\bar{y}_T$ with
+\begin{enumerate}
+  \item $\mathrm{flow}(\bar{y}_T) \ge (1 - 4\varepsilon) F$;
+  \item running time
+  $O\bigl( \frac{1}{\varepsilon} \sqrt{\frac{m}{F}} \, m \log^2 n \bigr)$\added{,
+  if $G$ is connected}.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+We prove part~1 in the stronger form $\mathrm{flow}(\bar{y}_T) \ge
+(1 - 2\varepsilon) F$, assuming that $y_0$ and $\nabla \Phi$ are computed
+exactly. If the Laplacian systems are solved only approximately, the
+algorithm still returns a flow of value at least $(1 - 4\varepsilon) F$; we
+do not prove this, nor the running time in part~2. Let $y^*$ be a
+combinatorial flow of value $F$, so that $y^* \in \mathcal{Z}_F \cap
+B^m_\infty$.
+
+\begin{claim}\label{L35:claim:dist}
+$\norm{y_0 - y^*}_2 \le \norm{y^*}_2 \le \sqrt{m}$.
+\end{claim}
+
+\begin{proof}
+The electrical flow $y_0 = B^{\top} v$ is a potential flow, and
+$y^* - y_0 \in C$, so $\ip{y_0}{y^* - y_0} = v^{\top} B (y^* - y_0) = 0$.
+Hence
+\[
+  \norm{y_0}_2^2 + \norm{y_0 - y^*}_2^2 = \norm{y^*}_2^2 ,
+\]
+as in the picture below, and $\norm{y^*}_2 \le \sqrt{m}$ because
+$\abs{y^*(e)} \le 1$ for every edge $e$.
+\begin{center}
+\begin{tikzpicture}[thick, every node/.style={font=\small}]
+  \draw (-1.2,1.6) -- (3.0,-0.5) node[right] {$\mathcal{Z}_F$};
+  \coordinate (o) at (0,-1.0);
+  \coordinate (fp) at (0.80,0.60);
+  \coordinate (ys) at (2.11,-0.05);
+  \fill (o) circle (1.2pt) node[below] {$0$};
+  \draw (o) -- (fp);
+  \draw (o) -- (ys);
+  \draw[thin] (0.711,0.422) -- (0.890,0.333) -- (0.977,0.512);
+  \node[above right] at (fp) {$f_p = y_0$};
+  \node[above right] at (ys) {$y^*$};
+\end{tikzpicture}
+\end{center}
+\end{proof}
+
+\begin{lemma}\label{L35:lem:proj}
+Let $K \subseteq \R^m$ be a \added{nonempty closed} convex set, and let
+$\mathrm{Proj}(x, K)$ be the point of $K$ nearest to $x$.
+\begin{enumerate}
+  \item The map $x \mapsto \mathrm{Proj}(x, K)$ is $1$-Lipschitz.
+  \item If $\Phi(x) = \frac12 \norm{x - \mathrm{Proj}(x, K)}_2^2$, then
+  $\nabla \Phi(x) = x - \mathrm{Proj}(x, K)$, and $\nabla \Phi$ is
+  $1$-Lipschitz.
+\end{enumerate}
+\end{lemma}
+
+We state this lemma without proof.
+
+\begin{claim}\label{L35:claim:lip}
+$\nabla f$ is $1$-Lipschitz.
+\end{claim}
+
+\begin{proof}
+\added{For $y \in \mathcal{Z}_F$, one gradient step of $f$ is
+\[
+  y \mapsto y - \nabla f(y)
+  = \mathrm{Proj}\bigl(\mathrm{Proj}(y, B^m_\infty), \mathcal{Z}_F\bigr)
+\]
+by \eqref{L34:eq:star}, where $\nabla f(y) = (I - \Pi)\bigl(y -
+\mathrm{Proj}(y, B^m_\infty)\bigr)$. By \cref{L35:lem:proj}, part~2, with
+$K = B^m_\infty$, the map $y \mapsto y - \mathrm{Proj}(y, B^m_\infty)$ is
+$1$-Lipschitz, and $I - \Pi$ is an orthogonal projection. Hence $\nabla f$
+is $1$-Lipschitz.}
+\end{proof}
+
+\added{The function $f$ is convex, because
+$\Phi(y) = \frac12 \sum_e \bigl(\max(\abs{y(e)} - 1, 0)\bigr)^2$ is a sum
+of convex functions of the coordinates.} We now apply Nesterov's method.
+By part~B of \cref{L35:thm:nesterov}, with $y^*$ a minimizer of $f$ since
+$\Phi(y^*) = 0$, running for
+$T' \ge 2 \sqrt{C_L / \varepsilon'} \, \norm{y_0 - y^*}_2
+= \sqrt{2 C_L / (\varepsilon'/2)} \, \norm{y_0 - y^*}_2$ iterations gives
+error at most \added{$\varepsilon'/2$}. For us $C_L = 1$ and
+$\norm{y_0 - y^*}_2 \le \sqrt{m}$ by \cref{L35:claim:dist}, so
+\[
+  T' \ge 2 \sqrt{\frac{1}{\varepsilon'}} \, \sqrt{m}
+  \quad \text{iterations give error at most } \added{\varepsilon'/2} .
+\]
+Set $\varepsilon' = \varepsilon^2 F$. Then
+\[
+  2 \sqrt{\frac{1}{\varepsilon^2 F}} \, \sqrt{m}
+  = \frac{2}{\varepsilon} \sqrt{\frac{m}{F}} \le T ,
+\]
+the number of iterations in \cref{L35:alg:lrs}. Thus
+\[
+  \Phi(y_T) - \Phi(y^*) \le \added{\frac{\varepsilon^2 F}{2}} , \qquad
+  \Phi(y^*) = 0 , \qquad
+  \norm{\mathrm{over}(y_T)}_2^2 = \added{2 \Phi(y_T)} \le \varepsilon^2 F .
+\]
+
+This bounds the overflow in the squared $\ell_2$ norm, but draining costs its
+$\ell_1$ norm. We now rescale to remove every overflow below $\varepsilon$.
+
+\begin{definition}\label{L35:def:D}
+$D \coloneqq \{ e : \added{\abs{\mathrm{over}(y_T(e))}} \ge \varepsilon \}$.
+\end{definition}
+
+\begin{claim}\label{L35:claim:D}
+$\abs{D} \le F$.
+\end{claim}
+
+\begin{proof}
+We have
+\[
+  \varepsilon^2 F \ge \added{\norm{\mathrm{over}(y_T)}_2^2}
+  \ge \sum_{e \in D} \added{\mathrm{over}\bigl( y_T(e) \bigr)^2}
+  \ge \varepsilon^2 \abs{D} ,
+\]
+and hence $\abs{D} \le F$.
+\end{proof}
+
+Let $\tilde{y}_T = \bigl( \frac{1}{1 + \varepsilon} \bigr) y_T$. If
+$e \notin D$, then $\abs{y_T(e)} < 1 + \varepsilon$, so
+$\abs{\tilde{y}_T(e)} < 1$ and $\tilde{y}_T$ has no overflow on $e$.
+\added{If $e \in D$, then $\abs{\mathrm{over}(\tilde{y}_T(e))} \le
+\abs{\mathrm{over}(y_T(e))}$. Hence, by the Cauchy--Schwarz inequality and
+\cref{L35:claim:D},
+\[
+  \norm{\mathrm{over}(\tilde{y}_T)}_1
+  \le \sum_{e \in D} \abs{\mathrm{over}(y_T(e))}
+  \le \sqrt{\abs{D}} \, \norm{\mathrm{over}(y_T)}_2
+  \le \sqrt{F} \cdot \varepsilon \sqrt{F} ,
+\]
+that is,}
+\[
+  \norm{\mathrm{over}(\tilde{y}_T)}_1 \le \varepsilon F .
+\]
+
+The flow $\tilde{y}_T$ has value $F/(1 + \varepsilon)$. Its excess flow
+$\mathrm{over}(\tilde{y}_T)$ is returned to $s$ by the procedure DrawOff,
+which lowers the value by at most $\norm{\mathrm{over}(\tilde{y}_T)}_1 \le
+\varepsilon F$. Thus the final flow has value at least
+\begin{align*}
+  \frac{F}{1 + \varepsilon} - \varepsilon F
+  &= \Bigl( \frac{\added{1 - \varepsilon - \varepsilon^2}}{1 + \varepsilon}
+     \Bigr) F \\
+  &\ge (1 - 2\varepsilon) F ,
+\end{align*}
+\added{since $(1 - 2\varepsilon)(1 + \varepsilon) = 1 - \varepsilon -
+2\varepsilon^2 \le 1 - \varepsilon - \varepsilon^2$.}
+\end{proof}
+
+\subsection{Drain}\label{L35:sec:drain}
+
+The procedure DrawOff starts from a flow $y$ with overflow
+$\mathrm{over}(y)$, as in the picture below: an edge from $u$ to $w$
+carries $1 + \delta$, and a vertex $d$ carries flow $\delta$ on its edges
+from $u$ and to $w$.
+
+\noindent\begin{minipage}{\linewidth}
+\begin{center}
+\begin{tikzpicture}[>=Stealth, thick, every node/.style={font=\small},
+    v/.style={circle,draw,inner sep=1.1pt}]
+  \draw[thin] (0,0) ellipse (2.7 and 1.45);
+  \node[v,label=above:$s$] (s) at (-2.3,-0.25) {};
+  \node[v,label=right:$t$] (t) at (2.2,0.0) {};
+  \coordinate (u) at (-0.75,0.3);
+  \coordinate (w) at (0.45,0.38);
+  \node[left] at (u) {$u$};
+  \node[above right] at (w) {$w$};
+  \node[v,label=right:$d$] (d) at (-0.15,2.1) {};
+  \draw[->] (u) -- node[below] {$1 + \delta$} (w);
+  \draw[->] (u) -- node[left] {$\delta$} (d);
+  \draw[->] (d) -- node[right] {$\delta$} (w);
+  \draw (w) -- (0.85,-0.05);
+  \draw[->] (1.05,-0.1) -- (1.6,-0.1);
+  \draw[->] (1.75,-0.08) -- (t);
+\end{tikzpicture}
+\end{center}
+\end{minipage}

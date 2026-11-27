@@ -1,0 +1,736 @@
+\section{Graph Cuts and Eigenvalues: Cheeger Inequality}\label{ch:L12}
+\chaptersource{Lecture of February 12, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+A cut of a graph is good when little edge weight separates two large parts
+of the vertex set. This lecture defines several measures of cut quality
+(the quotient cut, the sparsest cut and the conductance) and relates them
+to the second-smallest eigenvalue of a Laplacian. The main results are
+Cheeger's inequalities, which bound the quotient cut and the conductance
+above and below in terms of $\lambda_2$. We prove the easy direction of the
+first using the Courant--Fischer theorem (\cref{ch:L09}), and a
+strengthened form of the hard direction of the second, for Laplacians with
+vertex masses. Its proof is constructive: from any test vector it produces
+a good threshold cut. The bug graph shows that the most obvious threshold
+cut, the one that splits the vertices in half, can be far from the best.
+
+Throughout this lecture, $G = (V, E, w)$ is a connected undirected graph
+with positive edge weights $w(a, b) = w_{ab}$ and $n \ge 2$ vertices,
+$V = \{v_1, \dots, v_n\}$. The weighted degree of $v_i$ is $d_i$,
+$D = \diag(d_1, \dots, d_n)$, $A$ is the adjacency matrix, $L = D - A$ is
+the Laplacian, and $\Delta = \max_i d_i$. For $S \subseteq V$ we write
+$\bar{S} = V \setminus S$. Since $G$ is connected and $n \ge 2$, every
+$d_i$ is positive.
+
+\subsection{Graph cuts and eigenvalues}
+
+There are two types of graph cuts: \emph{edge cuts}, which remove edges to
+disconnect the graph, and \emph{vertex cuts}, which remove vertices to
+disconnect the graph. We consider only edge cuts. Given $G$, we look for a
+partition of $V$ into a set $S$ and its complement $\bar{S}$ such that
+little edge weight crosses between them, relative to the sizes of the two
+sides.
+
+\begin{definition}\label{L12:def:cap}
+For $A, B \subseteq V$, let
+\[
+  \Cap(A, B) \coloneqq \sum_{a \in A} \sum_{b \in B} w(a, b) ,
+\]
+where $w(a, b) = 0$ if $(a, b) \notin E$. For disjoint $A$ and $B$, this
+is the total weight of the edges between $A$ and $B$. We also write
+\[
+  \Cap(A) \coloneqq \Cap(A, V) = \sum_{a \in A} d_a .
+\]
+\end{definition}
+
+\subsection{Cut measures}
+
+Each of the following measures is a minimum over all cuts, that is, over
+all $S$ with $\emptyset \ne S \subsetneq V$; the excluded choices
+$S = \emptyset$ and $S = V$ would give $0/0$.
+
+\begin{definition}\label{L12:def:measures}
+\leavevmode
+\begin{enumerate}
+  \item The \emph{quotient cut}, or \emph{isoperimetric number}, of $G$ is
+  \[
+    q(G) = \min_{\emptyset \ne S \subsetneq V}
+      \frac{\Cap(S, \bar{S})}{\min\{\abs{S}, \abs{\bar{S}}\}} .
+  \]
+  \item The \emph{sparsest cut} of $G$ is
+  \[
+    \alpha(G) = \min_{\emptyset \ne S \subsetneq V}
+      \frac{\Cap(S, \bar{S})}{\abs{S} \cdot \abs{\bar{S}}} .
+  \]
+\end{enumerate}
+\end{definition}
+
+\begin{proposition}\label{L12:prop:qalpha}
+$\frac{n}{2}\, \alpha(G) \le q(G) \le n\, \alpha(G)$.
+\end{proposition}
+
+\begin{proof}
+\added{For every cut $S$, we have
+$\abs{S} \cdot \abs{\bar{S}} = \min\{\abs{S}, \abs{\bar{S}}\} \cdot
+\max\{\abs{S}, \abs{\bar{S}}\}$ and
+$n/2 \le \max\{\abs{S}, \abs{\bar{S}}\} \le n$. Hence the quotient of $S$
+in the definition of $q$ lies between $n/2$ and $n$ times its quotient in
+the definition of $\alpha$. Taking minima over $S$ preserves both
+inequalities.}
+\end{proof}
+
+\begin{definition}
+\leavevmode
+\begin{enumerate}[resume]
+  \item The \emph{conductance} of $G$ is
+  \[
+    \Phi(G) = \min_{\emptyset \ne S \subsetneq V}
+      \frac{\Cap(S, \bar{S})}{\min\{\Cap(S), \Cap(\bar{S})\}} .
+  \]
+  \item The \emph{sparsest cut} with degree demands is
+  \[
+    \bar{\alpha}(G) = \min_{\emptyset \ne S \subsetneq V}
+      \frac{\Cap(S, \bar{S})}{\Cap(S) \cdot \Cap(\bar{S})} .
+  \]
+\end{enumerate}
+\end{definition}
+
+We can view the sparsest cut as a minimum cut relative to demands. Suppose
+that the traffic, or demand, between $v_i$ and $v_j$ is $d_i \cdot d_j$,
+and let
+\[
+  \operatorname{Traffic}(S, \bar{S}) \coloneqq
+  \sum_{v_i \in S,\ v_j \notin S} d_i d_j
+\]
+be the demand that must cross the cut. This factors:
+\[
+  \operatorname{Traffic}(S, \bar{S})
+  = \Bigl(\sum_{v_i \in S} d_i\Bigr) \Bigl(\sum_{v_j \in \bar{S}} d_j\Bigr)
+  = \Cap(S) \Cap(\bar{S}) .
+\]
+We set $\operatorname{Demand}(S, \bar{S}) \coloneqq
+\operatorname{Traffic}(S, \bar{S})$, so that $\bar{\alpha}(G)$ is the
+minimum over cuts of capacity divided by demand.
+
+\begin{definition}
+Let $f \colon V \to \R_{>0}$. The \emph{product demand} defined by $f$ is
+$\operatorname{Demand}_f(v_i, v_j) = f(v_i) \cdot f(v_j)$, and for a cut
+$S$,
+\[
+  \operatorname{Demand}_f(S, \bar{S})
+  = \sum_{v_i \in S,\ v_j \notin S} f(v_i) f(v_j)
+  = f(S) f(\bar{S}) ,
+  \qquad\text{where } f(S) = \sum_{v \in S} f(v) .
+\]
+The sparsest cut for this demand is
+\[
+  \bar{\alpha}_f(G) \coloneqq \min_{\emptyset \ne S \subsetneq V}
+    \frac{\Cap(S, \bar{S})}{\operatorname{Demand}_f(S, \bar{S})} .
+\]
+\end{definition}
+
+For $f = d$ this is $\bar{\alpha}(G)$, and for $f \equiv 1$ it is
+$\alpha(G)$. The conductance corresponds to the vertex weights \added{$d_i$},
+which we can also view as masses.
+
+\begin{definition}\label{L12:def:mass}
+Let $m_1, \dots, m_n > 0$ be \emph{masses} on the vertices, and let
+$\operatorname{Mass}(S) = \sum_{v_i \in S} m_i$. The \emph{conductance of
+$G$ with respect to the masses} is
+\[
+  \Phi_m(G) = \min_{\emptyset \ne S \subsetneq V}
+    \frac{\Cap(S, \bar{S})}{\min\{\operatorname{Mass}(S),
+      \operatorname{Mass}(\bar{S})\}} .
+\]
+\end{definition}
+
+With $m_i = d_i$ we have $\operatorname{Mass}(S) = \Cap(S)$, so
+$\Phi_m(G) = \Phi(G)$. \added{Scaling all masses by a constant $c > 0$
+divides $\Phi_m$ by $c$, so the normalized masses $p_i = d_i / \sum_j d_j$
+give $\Phi_p(G) = (\sum_j d_j)\, \Phi(G)$. Since $\sum_i p_i = 1$, the
+demand and mass versions differ by at most a factor of $2$, as $\alpha$
+and $q$ do in \cref{L12:prop:qalpha}: $p(S) p(\bar{S}) = \min \cdot \max$
+with $1/2 \le \max\{p(S), p(\bar{S})\} \le 1$, so
+$\Phi_p(G) \le \bar{\alpha}_p(G) \le 2\, \Phi_p(G)$.}
+
+\subsection{Main Cheeger theorems}
+
+\begin{theorem}[Cheeger's inequality for the quotient cut]\label{L12:thm:one}
+Let $\lambda_2 = \lambda_2(L)$. Then
+\[
+  \frac{\lambda_2}{2} \le q(G) \le \sqrt{2 \Delta \lambda_2} .
+\]
+\end{theorem}
+
+\begin{theorem}[Cheeger's inequality for the conductance]\label{L12:thm:two}
+Let $\NLap = D^{-1/2} L D^{-1/2}$ be the normalized Laplacian of $G$, and
+let $\lambda_2 = \lambda_2(\NLap)$ be its second-smallest eigenvalue. Then
+\[
+  \frac{\lambda_2}{2} \le \Phi(G) \le \sqrt{2 \lambda_2} .
+\]
+\end{theorem}
+
+The upper bounds on $q(G)$ and $\Phi(G)$ are called the \emph{Cheeger
+direction}. Both follow from a version for Laplacians with vertex masses,
+as in the spring-mass Laplacian $L x = \lambda M x$.
+
+\begin{theorem}\label{L12:thm:three}
+Let $m_1, \dots, m_n > 0$ be masses and $M = \diag(m_1, \dots, m_n)$.
+Suppose that $x \ne 0$ satisfies $x^{\top} M \one = 0$ and has Rayleigh
+quotient $\frac{x^{\top} L x}{x^{\top} M x} = \lambda$. Then
+\[
+  \Phi_m(G) \le \sqrt{2 \max_i \Bigl\{\frac{d_i}{m_i}\Bigr\}\, \lambda} .
+\]
+\end{theorem}
+
+\Cref{L12:thm:three} is the case of \cref{L12:thm:stronger} below that
+only asserts the existence of a good cut.
+
+The normalized Laplacian is related to the masses $m = d$ as follows.
+
+\begin{lemma}\label{L12:lem:normalized}
+\added{$\lambda_2(\NLap) = \min \bigl\{ x^{\top} L x / x^{\top} D x \bigm|
+x \ne 0,\ x^{\top} D \one = 0 \bigr\}$.}
+\end{lemma}
+
+\begin{proof}
+\added{The matrix $\NLap$ is symmetric, and it is positive semidefinite
+because every $u$ satisfies
+\[
+  u^{\top} \NLap u = (D^{-1/2} u)^{\top} L (D^{-1/2} u) \ge 0 .
+\]
+Moreover $\NLap D^{1/2} \one = D^{-1/2} L \one = 0$. So $0$ is its smallest
+eigenvalue, with eigenvector $D^{1/2} \one$. As in \cref{ch:L09},
+$\lambda_2(\NLap)$ is the minimum of $u^{\top} \NLap u / u^{\top} u$ over
+nonzero $u \perp D^{1/2} \one$. Substituting $u = D^{1/2} x$ gives
+$u^{\top} \NLap u = x^{\top} L x$, $u^{\top} u = x^{\top} D x$ and
+$u^{\top} D^{1/2} \one = x^{\top} D \one$.}
+\end{proof}
+
+\subsection{The easy direction for the quotient cut}
+
+\begin{claim}\label{L12:claim:easy}
+$\lambda_2(L) \le 2 \cdot q(G)$; that is, there is a nonzero vector $x$
+such that $x^{\top} \one = 0$ and
+$\dfrac{x^{\top} L x}{x^{\top} x} \le 2 \cdot q(G)$.
+\end{claim}
+
+\begin{proof}
+Let $S$ be a cut with $\abs{S} \le n/2$, and set $a = \abs{S}$ and
+$b = \abs{\bar{S}}$, so that $a + b = n$ and $b \ge n/2$. Let
+\[
+  x_i =
+  \begin{cases}
+    b & \text{if } v_i \in S,\\
+    -a & \text{otherwise.}
+  \end{cases}
+\]
+\begin{center}
+\begin{tikzpicture}[thick]
+  \draw (0,0) ellipse (1.7 and 1.05);
+  \draw (0.15,1.35) .. controls (0.55,0.35) and (-0.45,-0.35) .. (0.05,-1.35);
+  \node at (-0.55,0.45) {$S$};
+  \node at (-0.95,-0.2) {$b$};
+  \node at (0.85,0.45) {$\bar{S}$};
+  \node at (0.85,-0.3) {$-a$};
+\end{tikzpicture}
+\end{center}
+Then
+\[
+  x^{\top} \one = b \cdot \abs{S} - a \abs{\bar{S}} = ab - ab = 0 .
+\]
+Only the edges between $S$ and $\bar{S}$ contribute to
+$x^{\top} L x = \sum_{(i,j) \in E} w_{ij} (x_i - x_j)^2$, each with
+$(x_i - x_j)^2 = (a + b)^2$. Hence
+\begin{align*}
+  \frac{x^{\top} L x}{x^{\top} x}
+  &= \frac{(a + b)^2 \Cap(S, \bar{S})}{a b^2 + b a^2}
+   = \frac{n^2 \Cap(S, \bar{S})}{n\, a b}
+   = \frac{\Cap(S, \bar{S})}{a} \Bigl(\frac{n}{b}\Bigr)
+   \le 2\, \frac{\Cap(S, \bar{S})}{\abs{S}} ,
+\end{align*}
+since $n/b \le 2$. Now choose $S$ to attain the minimum in $q(G)$;
+exchanging $S$ and $\bar{S}$ if necessary, which does not change the
+quotient, we may assume $\abs{S} \le n/2$. Then
+$\Cap(S, \bar{S}) / \abs{S} = q(G)$, and by Courant--Fischer
+(\cref{ch:L09}), $\lambda_2(L) \le x^{\top} L x / x^{\top} x \le 2\, q(G)$.
+\end{proof}
+
+\begin{remark}
+\added{The same computation proves the lower bound of \cref{L12:thm:two}.
+Let $S$ attain the minimum in $\Phi(G)$, and let $x_i = \Cap(\bar{S})$ for
+$v_i \in S$ and $x_i = -\Cap(S)$ otherwise. Then $x^{\top} D \one = 0$,
+$x^{\top} L x = \Cap(V)^2 \Cap(S, \bar{S})$ and
+$x^{\top} D x = \Cap(S) \Cap(\bar{S}) \Cap(V)$. Since
+$\Cap(V) \le 2 \max\{\Cap(S), \Cap(\bar{S})\}$, \cref{L12:lem:normalized}
+gives
+\[
+  \lambda_2(\NLap) \le \frac{\Cap(V)\, \Cap(S, \bar{S})}{\Cap(S)
+  \Cap(\bar{S})} \le \frac{2\, \Cap(S, \bar{S})}{\min\{\Cap(S),
+  \Cap(\bar{S})\}} = 2\, \Phi(G) .
+\]}
+\end{remark}
+
+\subsection{The upper bound for the conductance}\label{L12:sec:upper}
+
+We prove a stronger version, for a spring-mass Laplacian
+$L x = \lambda M x$ with masses $m_1, \dots, m_n > 0$ and
+$M = \diag(m_1, \dots, m_n)$. Let
+\[
+  \delta = \max_i \Bigl(\frac{d_i}{m_i}\Bigr) .
+\]
+The proof is effective: given a vector $x$, it finds a good cut among the
+threshold cuts of $x$.
+
+\begin{definition}
+Let $f \colon V \to \R$, and number the vertices so that
+$f(v_i) \ge f(v_{i+1})$ for all $i$, breaking ties arbitrarily. For
+$0 \le i \le n$, let $S_i = \{v_1, \dots, v_i\}$, so that $S_0 = \emptyset$
+and $S_n = V$. For $1 \le i \le n - 1$, the cut $S_i$ is the
+\emph{$i$th threshold cut} of $f$.
+\end{definition}
+
+\begin{theorem}\label{L12:thm:stronger}
+Let $x \in \R^n$ be nonzero with
+\(
+  x^{\top} \begin{pmatrix} m_1 \\ \vdots \\ m_n \end{pmatrix} = 0
+\).
+Then some threshold cut $S_i$ of $x$, with $1 \le i \le n - 1$, satisfies
+\[
+  \frac{\Cap(S_i, \bar{S}_i)}{\min\{\operatorname{Mass}(S_i),
+      \operatorname{Mass}(\bar{S}_i)\}}
+  \le \sqrt{2 \delta \, \frac{x^{\top} L x}{x^{\top} M x}} .
+\]
+In particular,
+\[
+  \Phi_m(G) = \min_{\emptyset \ne S \subsetneq V}
+    \frac{\Cap(S, \bar{S})}{\min\{\operatorname{Mass}(S),
+      \operatorname{Mass}(\bar{S})\}}
+  \le \sqrt{2 \delta \, \frac{x^{\top} L x}{x^{\top} M x}} .
+\]
+\end{theorem}
+
+The proof occupies the rest of the lecture. Algorithmically, it suffices to
+sort the vertices by $x$ and evaluate the $n - 1$ threshold cuts.
+
+\begin{corollary}\label{L12:cor:upper}
+The upper bounds in \cref{L12:thm:one,L12:thm:two} hold.
+\end{corollary}
+
+\begin{proof}
+\added{For \cref{L12:thm:one}, take $m_i = 1$ for all $i$, so that $M = I$,
+$\operatorname{Mass}(S) = \abs{S}$, $\Phi_m(G) = q(G)$ and $\delta = \Delta$.
+Let $x$ be an eigenvector of $L$ for $\lambda_2(L)$ orthogonal to $\one$
+(\cref{ch:L09}). Then $x^{\top} M \one = 0$ and
+$x^{\top} L x / x^{\top} x = \lambda_2(L)$, so
+$q(G) \le \sqrt{2 \Delta \lambda_2(L)}$ by \cref{L12:thm:stronger}.
+
+For \cref{L12:thm:two}, take $m_i = d_i$, so that $M = D$,
+$\Phi_m(G) = \Phi(G)$ and $\delta = 1$. By \cref{L12:lem:normalized},
+some nonzero $x$ with $x^{\top} D \one = 0$ has
+$x^{\top} L x / x^{\top} D x = \lambda_2(\NLap)$, so
+$\Phi(G) \le \sqrt{2 \lambda_2(\NLap)}$.}
+\end{proof}
+
+Not every threshold cut is good. In particular, the threshold cut
+$S_{n/2}$, which splits the vertices in half, may be bad, even for an
+eigenvector of $\lambda_2$.
+
+\begin{example}[The bug graph]\label{L12:ex:bug}
+Let \added{$K \ge 2$}. The bug graph $G$ consists of a ladder with $K$ rungs,
+whose two sides are paths of $K$ vertices, and two \emph{ears}, each a path
+of $2K$ vertices attached to one of the top corners of the ladder. All
+weights are $1$, and $n = 6K$:
+\begin{center}
+\begin{tikzpicture}[thick, v/.style={circle,fill,inner sep=1.1pt}]
+  \draw (-0.3,0) -- (-0.3,-2.2);
+  \draw (0.3,0) -- (0.3,-2.2);
+  \foreach \y in {0,-0.3,-1.9,-2.2} \draw (-0.3,\y) -- (0.3,\y);
+  \foreach \y in {-0.75,-1.05,-1.35} \fill (0,\y) circle (0.8pt);
+  \node[left] at (-0.3,-1.1) {$K$};
+  \node[right] at (0.3,-1.1) {$K$};
+  \node[below left=0pt and -6pt] at (-0.3,-2.2) {$v_{n/2}$};
+  \node[below right=0pt and -6pt] at (0.3,-2.2) {$v_{n/2+1}$};
+  \draw (-0.3,0) .. controls (-0.5,0.9) and (-1.1,1.5) .. (-1.9,1.65);
+  \draw (0.3,0) .. controls (0.5,0.9) and (1.1,1.5) .. (1.9,1.65);
+  \foreach \p in {(-1.9,1.65),(-1.35,1.5),(-0.85,1.15),(-0.5,0.6)} \node[v] at \p {};
+  \foreach \p in {(1.9,1.65),(1.35,1.5),(0.85,1.15),(0.5,0.6)} \node[v] at \p {};
+  \node[left] at (-1.9,1.65) {$v_1$};
+  \node[right] at (1.9,1.65) {$v_n$};
+  \node at (-1.25,0.85) {$2K$};
+  \node at (1.25,0.85) {$2K$};
+  \node at (-2.6,0.2) {$G \equiv$};
+\end{tikzpicture}
+\end{center}
+The left half of $G$ (the left ear and the left side of the ladder) is a
+path of $3K$ vertices from $v_1$ to $v_{n/2}$, and the right half is its
+mirror image. The graph has an automorphism $\sigma$, the reflection that
+exchanges the two halves.
+\end{example}
+
+\begin{claim}\label{L12:claim:odd}
+Let $f \ne 0$ satisfy $L f = \lambda_2 f$ for the bug graph. Then $f$ is
+odd with respect to $\sigma$, that is, $f(v) = -f(\sigma(v))$ for every
+vertex $v$.
+\end{claim}
+
+The proof of \cref{L12:claim:odd} is left as homework.
+
+\begin{claim}\label{L12:claim:bugsign}
+\added{For the bug graph, $\lambda_2$ is a simple eigenvalue, and an
+eigenvector $f$ for it has no zero entry, with one sign on the left half
+and the opposite sign on the right half.}
+\end{claim}
+
+\begin{proof}
+\added{Write $u_i = v_i$ for $1 \le i \le 3K$, so that $u_1, \dots, u_{3K}$
+is the left half in path order, and order the vertices as
+$u_1, \dots, u_{3K}, \sigma(u_1), \dots, \sigma(u_{3K})$. Let $L_P$ be the
+Laplacian of the path $u_1 u_2 \cdots u_{3K}$, and let $R$ be the diagonal
+$3K \times 3K$ matrix with $R_{ii} = 1$ if $u_i$ lies on the ladder and
+$R_{ii} = 0$ otherwise. The rungs join $u_i$ to $\sigma(u_i)$ for the
+ladder vertices $u_i$, so in this order
+\[
+  L = \begin{pmatrix} L_P + R & -R \\ -R & L_P + R \end{pmatrix} ,
+  \qquad\text{and hence}\qquad
+  L \begin{pmatrix} g \\ -g \end{pmatrix}
+  = \begin{pmatrix} M g \\ -M g \end{pmatrix}
+  \quad\text{for every } g \in \R^{3K} ,
+\]
+where $M = L_P + 2R$. Let $\mu_1$ be the smallest eigenvalue of $M$, and
+let $c$ be the largest diagonal entry of $M$. The matrix $c I - M$ has
+nonnegative entries, and its graph $G(c I - M)$ contains both directions of
+every edge of the path $u_1 \cdots u_{3K}$, so it is strongly connected.
+By the Perron--Frobenius theorem (\cref{L05:thm:pf}), its
+spectral radius is a simple eigenvalue, and every eigenvector for it has no
+zero entry and all entries of one sign. Since $c I - M$ is symmetric, its
+spectral radius is its largest eigenvalue, $c - \mu_1$. Hence $\mu_1$ is a
+simple eigenvalue of $M$, and an eigenvector $g_1$ for it has no zero entry
+and all entries of one sign.
+
+Now $(g_1; -g_1)$ is an eigenvector of $L$ with eigenvalue $\mu_1$, and it
+is orthogonal to $\one$, so $\lambda_2 \le \mu_1$ by the Courant--Fischer
+theorem (\cref{ch:L09}). Conversely, let $f \ne 0$ satisfy
+$L f = \lambda_2 f$. By \cref{L12:claim:odd}, $f = (g; -g)$ for some
+$g \ne 0$, and then $M g = \lambda_2 g$. Thus $\lambda_2$ is an eigenvalue
+of $M$, so $\lambda_2 \ge \mu_1$. Hence $\lambda_2 = \mu_1$, and $g$ is a
+multiple of $g_1$. So every eigenvector for $\lambda_2$ is a multiple of
+$(g_1; -g_1)$, which proves the claim.}
+\end{proof}
+
+By \cref{L12:claim:bugsign}, we may take an eigenvector $f$ for
+$\lambda_2$ with $f > 0$ on the left half and $f < 0$ on the right half.
+Sorting by $f$, the threshold cut $S_{n/2}$ is the left half. It cuts the $K$ rungs,
+so $\Cap(S_{n/2}, \bar{S}_{n/2}) = K$, and its quotient is
+$\frac{K}{3K} = \frac13$. A better cut removes one ear: for $S$ the left
+ear, $\Cap(S, \bar{S}) = 1$ and $\abs{S} = 2K$, so its quotient is
+$\frac{1}{2K} = \frac{3}{n}$, \added{and, since
+$\Cap(S) = 4K - 1$ is less than $\Cap(\bar{S}) = 10K - 3$, its conductance
+is $1 / \Cap(S) = \frac{1}{4K - 1}$}. Thus $q(G) \le 3/n$, which is less
+than the quotient $1/3$ of the threshold cut $S_{n/2}$, and far less when
+$K$ is large.
+
+\subsection{The proof: preliminaries}
+
+The Laplacian $L = D - A$ satisfies
+\[
+  z^{\top} L z = \sum_{(i,j) \in E} w_{ij} (z_i - z_j)^2 ,
+\]
+with each edge counted once. The \emph{sum-Laplacian} is $P = D + A$.
+
+\begin{claim}\label{L12:claim:sumlap}
+$z^{\top} P z = \sum_{(i,j) \in E} w_{ij} (z_i + z_j)^2$, and $P = 2D - L$.
+\end{claim}
+
+\begin{proof}
+\added{We have $z^{\top} D z = \sum_i d_i z_i^2 = \sum_{(i,j) \in E} w_{ij}
+(z_i^2 + z_j^2)$ and $z^{\top} A z = \sum_{(i,j) \in E} 2 w_{ij} z_i z_j$;
+adding gives the first identity.} The second follows from $A = D - L$.
+\end{proof}
+
+\begin{lemma}\label{L12:lem:cs}
+Let $L$ and $P$ be the Laplacian and the sum-Laplacian of any graph on $V$
+with positive weights $w_{ij}$. For every $z \in \R^n$,
+\[
+  (z^{\top} L z)(z^{\top} P z)
+  \ge \Bigl(\sum_{(i,j) \in E} w_{ij} \abs{z_i^2 - z_j^2}\Bigr)^2 .
+\]
+\end{lemma}
+
+\begin{proof}
+Let $a$ and $b$ be the vectors indexed by the edges with entries
+\[
+  a_{ij} = \sqrt{w_{ij}}\, \abs{z_i - z_j},
+  \qquad
+  b_{ij} = \sqrt{w_{ij}}\, \abs{z_i + z_j} .
+\]
+By the Cauchy--Schwarz inequality $(a^{\top} b)^2 \le (a^{\top} a)
+(b^{\top} b)$,
+\begin{align*}
+  (z^{\top} L z)(z^{\top} P z)
+  &= \Bigl(\sum w_{ij} \abs{z_i - z_j}^2\Bigr)
+     \Bigl(\sum w_{ij} \abs{z_i + z_j}^2\Bigr)\\
+  &\ge \Bigl(\sum w_{ij} \abs{z_i - z_j}\, \abs{z_i + z_j}\Bigr)^2
+   = \Bigl(\sum w_{ij} \abs{z_i^2 - z_j^2}\Bigr)^2 . \qedhere
+\end{align*}
+\end{proof}
+
+\subsection{The proof}
+
+\begin{proof}[Proof of \cref{L12:thm:stronger}]
+Write $z = x$, so that $z \ne 0$ and $z^{\top} M \one = 0$, and number the
+vertices so that $V = \{1, \dots, n\}$ and
+\[
+  z_1 \ge z_2 \ge \dots \ge z_n .
+\]
+Then $S_i = \{1, \dots, i\}$ for $0 \le i \le n$. For
+$1 \le i \le n - 1$, let
+\[
+  \Phi_i = \frac{\Cap(S_i, \bar{S}_i)}{\min\{\operatorname{Mass}(S_i),
+    \operatorname{Mass}(\bar{S}_i)\}} ,
+\]
+let $\Phi^{*} = \min_{1 \le i \le n-1} \Phi_i$, and let
+$R = z^{\top} L z / z^{\top} M z$. We must show that
+$\Phi^{*} \le \sqrt{2 \delta R}$. Our strategy is to modify $z$ and $G$ in
+two steps, neither of which increases the Rayleigh quotient or changes any
+$\Phi_i$, and then to sum by parts.
+
+Let
+\[
+  \beta = \min\bigl\{ i \in \{1, \dots, n\} \bigm|
+    \operatorname{Mass}(\bar{S}_i) \le \operatorname{Mass}(S_i) \bigr\} .
+\]
+This is well defined, since $i = n$ qualifies. As $i$ grows,
+$\operatorname{Mass}(S_i)$ increases and $\operatorname{Mass}(\bar{S}_i)$
+decreases. Hence the minimum in $\Phi_i$ is $\operatorname{Mass}(S_i)$ for
+$i < \beta$ and $\operatorname{Mass}(\bar{S}_i)$ for $i \ge \beta$.
+
+The two modifications of $z$ and $G$ are:
+\begin{enumerate}
+  \item shifting $z$ so that $z_\beta = 0$;
+  \item pinching at $\beta$ every edge $(i, j)$ with \added{$i < \beta < j$};
+  these include all edges whose endpoints have shifted values of opposite
+  signs.
+\end{enumerate}
+
+\paragraph{Step 1: shifting $z$.} Let $y = z - z_\beta \one$. Then
+$y_1 \ge \dots \ge y_\beta = 0 \ge y_{\beta+1} \ge \dots \ge y_n$, and $y$
+has the same order and the same threshold cuts as $z$.
+
+\begin{claim}\label{L12:claim:a}
+\begin{equation}\label{L12:eq:a}
+  \frac{y^{\top} L y}{y^{\top} M y} \le \frac{z^{\top} L z}{z^{\top} M z}.
+  \tag{a}
+\end{equation}
+\stepcounter{equation}% distinct hyperref anchor for the tagged equation
+\end{claim}
+
+\begin{proof}
+Since $L \one = 0$, the numerator does not change:
+$y^{\top} L y = z^{\top} L z$. Since $z^{\top} M \one = 0$ and $M$ has
+positive diagonal,
+\[
+  y^{\top} M y = z^{\top} M z - 2 z_\beta\, z^{\top} M \one
+    + z_\beta^2\, \one^{\top} M \one
+  = z^{\top} M z + z_\beta^2\, \one^{\top} M \one \ge z^{\top} M z > 0 .
+  \qedhere
+\]
+\end{proof}
+
+\paragraph{Step 2: pinching edges at $\beta$.} For each edge $(i, j)$ with
+\added{$i < \beta < j$}, so that $y_i \ge 0 \ge y_j$, we pinch the edge
+at the vertex $\beta$, where $y_\beta = 0$: we replace it by the two edges
+$(i, \beta)$ and $(\beta, j)$, each of weight $w_{ij}$ (adding weights if
+these edges already exist).
+\begin{center}
+\begin{tikzpicture}[thick, v/.style={circle,draw,fill=white,inner sep=1.3pt}]
+  \node[v] (a) at (0,0) {}; \node[v] (b) at (1.6,0) {};
+  \draw (a) to[bend left=50] (b);
+  \node[below] at (a.south) {$y_i$};
+  \node[below] at (b.south) {$y_j$};
+  \draw[-{Implies},double distance=1.5pt] (2.1,0.3) -- (2.9,0.3);
+  \node[v] (c) at (3.4,0) {}; \node[v] (z) at (5.0,0) {}; \node[v] (d) at (6.6,0) {};
+  \draw (c) to[bend left=50] (z);
+  \draw (z) to[bend left=50] (d);
+  \node[below] at (c.south) {$y_i$};
+  \node[below] at (z.south) {$y_\beta = 0$};
+  \node[below] at (d.south) {$y_j$};
+\end{tikzpicture}
+\end{center}
+Let $G'$ be the resulting graph, with weights $w'$, Laplacian $L'$,
+degree matrix $D'$ and sum-Laplacian $P' = 2D' - L'$. The masses are
+unchanged. In $G'$, no edge joins a vertex $i < \beta$ to a vertex
+$j > \beta$.
+
+\begin{claim}\label{L12:claim:b}
+\begin{equation}\label{L12:eq:b}
+  y^{\top} L' y \le y^{\top} L y .
+  \tag{b}
+\end{equation}
+\stepcounter{equation}% distinct hyperref anchor for the tagged equation
+\end{claim}
+
+\begin{proof}
+Pinching replaces each term $w_{ij} (y_i - y_j)^2$ with
+$w_{ij} \bigl((y_i - 0)^2 + (0 - y_j)^2\bigr)$, and $y_i y_j \mathrel{\added{\le}} 0$, so
+\[
+  (y_i - y_j)^2 = y_i^2 - 2 y_i y_j + y_j^2 \mathrel{\added{\ge}} y_i^2 + y_j^2 .
+  \qedhere
+\]
+\end{proof}
+
+\begin{claim}\label{L12:claim:pinchcut}
+Pinching changes no $\Phi_k$: $\Cap_{G'}(S_k, \bar{S}_k) =
+\Cap_G(S_k, \bar{S}_k)$ for $1 \le k \le n - 1$.
+\end{claim}
+
+\begin{proof}
+\added{Let $(i, j)$ be a pinched edge, $i < \beta < j$. If $k < \beta$,
+then $j, \beta \notin S_k$, so the edge $(i, j)$ crosses $S_k$ exactly
+when $i \le k$, and so does $(i, \beta)$, while $(\beta, j)$ never does.
+If $k \ge \beta$, then $i, \beta \in S_k$, so $(i, j)$ crosses $S_k$
+exactly when $j > k$, and so does $(\beta, j)$, while $(i, \beta)$ never
+does. In both cases the crossing weight is unchanged. Since the masses are
+also unchanged, so is every $\Phi_k$.}
+\end{proof}
+
+Pinching can increase only the degree of $\beta$; thus $D' \ge D$
+entrywise, with $D'_{ii} = D_{ii}$ for $i \ne \beta$. Since $y_\beta = 0$,
+it follows that $y^{\top} D' y = y^{\top} D y$. For the sum-Laplacian of
+$G'$, using $y^{\top} L' y \ge 0$,
+\begin{equation}\label{L12:eq:c}
+\begin{aligned}
+  \frac{y^{\top} P' y}{y^{\top} M y}
+  &= \frac{y^{\top} (2D' - L') y}{y^{\top} M y}
+   \le \frac{2 y^{\top} D' y}{y^{\top} M y}
+   = 2\, \frac{y^{\top} D y}{y^{\top} M y}\\
+  &= 2\, \frac{\sum_i d_i y_i^2}{\sum_i m_i y_i^2}
+   \le 2 \max_i \Bigl(\frac{d_i}{m_i}\Bigr) = 2 \delta ,
+\end{aligned}
+\tag{c}
+\end{equation}
+\stepcounter{equation}% distinct hyperref anchor for the tagged equation
+where the last step uses $d_i \le \delta m_i$ for every $i$.
+
+\paragraph{Combining.} By \eqref{L12:eq:c}, then \eqref{L12:eq:a} and
+\eqref{L12:eq:b} (which give $y^{\top} L' y \le y^{\top} L y \le R\,
+y^{\top} M y$), and then \cref{L12:lem:cs} for $G'$,
+\begin{align*}
+  2 \delta R \, (y^{\top} M y)^2
+  &\overset{\text{(c)}}{\ge} (y^{\top} P' y)\, R\, (y^{\top} M y)\\
+  &\overset{\text{(a),(b)}}{\ge} (y^{\top} P' y)(y^{\top} L' y)
+   \ge \Bigl(\sum_{(i,j) \in E'} w'_{ij} \abs{y_i^2 - y_j^2}\Bigr)^2 .
+\end{align*}
+Every edge of $G'$ has both endpoints in $\{1, \dots, \beta\}$ or both in
+$\{\beta, \dots, n\}$, and not both. For an edge with $i < j \le \beta$ we
+have $y_i \ge y_j \ge 0$, so $\abs{y_i^2 - y_j^2} = y_i^2 - y_j^2$; for an
+edge with $\beta \le i < j$ we have $0 \ge y_i \ge y_j$, so
+$\abs{y_i^2 - y_j^2} = y_j^2 - y_i^2$. Taking square roots therefore gives
+\begin{equation}\label{L12:eq:d}
+\begin{aligned}
+  \sqrt{2 \delta R}\; (y^{\top} M y)
+  \ge{}& \sum_{\substack{(i,j) \in E'\\ i < j \le \beta}} w'_{ij}
+     (y_i^2 - y_j^2)
+  + \sum_{\substack{(i,j) \in E'\\ \beta \le i < j}} w'_{ij}
+     (y_j^2 - y_i^2) .
+\end{aligned}
+\tag{d}
+\end{equation}
+\stepcounter{equation}% distinct hyperref anchor for the tagged equation
+
+\begin{claim}\label{L12:claim:path}
+Without loss of generality $G'$ is a weighted path graph, since the sums in
+\eqref{L12:eq:d} telescope. Precisely, let $w_k = \Cap(S_k, \bar{S}_k)$
+for $1 \le k \le n - 1$. Then
+\begin{align*}
+  \sum_{\substack{(i,j) \in E'\\ i < j \le \beta}} w'_{ij} (y_i^2 - y_j^2)
+  &= \sum_{k=1}^{\beta - 1} w_k \bigl(y_k^2 - y_{k+1}^2\bigr),\\
+  \sum_{\substack{(i,j) \in E'\\ \beta \le i < j}} w'_{ij} (y_j^2 - y_i^2)
+  &= \sum_{k=\beta}^{n-1} w_k \bigl(y_{k+1}^2 - y_k^2\bigr).
+\end{align*}
+In words: replacing each edge $(i, j)$ with $i + 1 < j$ by the path
+$i, i+1, \dots, j$, each of whose edges has weight $w'_{ij}$, turns $G'$
+into a path in which the edge $(k, k+1)$ has weight $w_k$:
+\begin{center}
+\begin{tikzpicture}[thick, v/.style={circle,draw,fill=white,inner sep=1.3pt}]
+  \node[v] (a) at (0,0) {}; \node[v] (b) at (1.8,0) {};
+  \draw (a) to[bend left=40] node[above] {$w'_{ij}$} (b);
+  \node[below] at (a.south) {$v_i$};
+  \node[below] at (b.south) {$v_j$};
+  \node at (0.9,-0.75) {$(i + 1 < j)$};
+  \draw[-{Implies},double distance=1.5pt] (2.3,0.3) -- (3.1,0.3);
+  \node[v] (c) at (3.6,0) {}; \node[v] (k) at (5.4,0) {}; \node[v] (d) at (7.2,0) {};
+  \draw (c) to[bend left=40] node[above] {$w'_{ij}$} (k);
+  \draw (k) to[bend left=40] node[above] {$w'_{ij}$} (d);
+  \node[below] at (c.south) {$v_i$};
+  \node[below] at (k.south) {$v_k$};
+  \node[below] at (d.south) {$v_j$};
+\end{tikzpicture}
+\end{center}
+\end{claim}
+
+\begin{proof}
+For an edge with $i < j \le \beta$, write
+$y_i^2 - y_j^2 = \sum_{k=i}^{j-1} (y_k^2 - y_{k+1}^2)$. Exchanging the
+order of summation, the coefficient of $y_k^2 - y_{k+1}^2$, for
+$1 \le k \le \beta - 1$, is the total weight of the edges of $G'$ with
+$i \le k < j \le \beta$. Since no edge of $G'$ joins a vertex $i < \beta$
+to a vertex $j > \beta$, these are exactly the edges of $G'$ that cross
+$S_k$, so the coefficient is $\Cap_{G'}(S_k, \bar{S}_k) = w_k$ by
+\cref{L12:claim:pinchcut}. The second identity is proved in the same way,
+with $y_j^2 - y_i^2 = \sum_{k=i}^{j-1} (y_{k+1}^2 - y_k^2)$ for
+$\beta \le k \le n - 1$.
+\end{proof}
+
+\paragraph{The main inequality.} Recall that
+$y_1^2 \ge y_2^2 \ge \dots \ge y_\beta^2 = 0$, so every difference
+$y_k^2 - y_{k+1}^2$ with $k < \beta$ is nonnegative, and that
+$\operatorname{Mass}(S_0) = 0$, since $S_0 = \emptyset$. For
+\added{$1 \le k \le \beta - 1$}, the minimum in $\Phi_k$ is
+$\operatorname{Mass}(S_k)$, so $w_k = \Phi_k \operatorname{Mass}(S_k)$ and
+$\Phi_k \ge \Phi^{*}$. Hence
+\begin{align*}
+  \sum_{k=1}^{\beta-1} w_k (y_k^2 - y_{k+1}^2)
+  &= \sum_{k=1}^{\beta-1} \Phi_k \operatorname{Mass}(S_k)
+     (y_k^2 - y_{k+1}^2)\\
+  &\ge \Phi^{*} \sum_{k=1}^{\beta-1} \operatorname{Mass}(S_k)
+     (y_k^2 - y_{k+1}^2)\\
+  &= \Phi^{*} \sum_{k=1}^{\beta-1}
+     \bigl(\operatorname{Mass}(S_k) - \operatorname{Mass}(S_{k-1})\bigr)
+     y_k^2\\
+  &= \Phi^{*} \sum_{k=1}^{\beta-1} m_k y_k^2
+   = \Phi^{*}\, y_{\mathrm{left}}^{\top} M y_{\mathrm{left}} ,
+\end{align*}
+where $y_{\mathrm{left}}$ agrees with $y$ on $\{1, \dots, \beta\}$ and is
+$0$ elsewhere. The third line is summation by parts: the two sums differ by
+$\operatorname{Mass}(S_0)\, y_1^2 - \operatorname{Mass}(S_{\beta-1})\,
+y_\beta^2$, which is $0$. In the same way, for
+$\beta \le k \le n - 1$ we have $w_k = \Phi_k \operatorname{Mass}(\bar{S}_k)$
+and $y_{k+1}^2 - y_k^2 \ge 0$, and \added{summation by parts, with
+$\operatorname{Mass}(\bar{S}_{k-1}) - \operatorname{Mass}(\bar{S}_k) = m_k$
+and $\operatorname{Mass}(\bar{S}_n) = 0$, gives}
+\[
+  \sum_{k=\beta}^{n-1} w_k (y_{k+1}^2 - y_k^2)
+  \ge \Phi^{*} \sum_{k=\beta+1}^{n} m_k y_k^2
+  = \Phi^{*}\, y_{\mathrm{right}}^{\top} M y_{\mathrm{right}} ,
+\]
+where $y_{\mathrm{right}}$ agrees with $y$ on $\{\beta, \dots, n\}$ and is
+$0$ elsewhere. Since $y_\beta = 0$,
+$y^{\top} M y = y_{\mathrm{left}}^{\top} M y_{\mathrm{left}} +
+y_{\mathrm{right}}^{\top} M y_{\mathrm{right}}$. (If $\beta = 1$ or
+$\beta = n$, one of the two sums is empty and the corresponding part of $y$
+is zero.)
+
+Therefore, by \eqref{L12:eq:d} and \cref{L12:claim:path},
+\begin{align*}
+  \sqrt{2 \delta R}\; (y^{\top} M y)
+  &\ge \Phi^{*} \bigl(y_{\mathrm{left}}^{\top} M y_{\mathrm{left}}
+    + y_{\mathrm{right}}^{\top} M y_{\mathrm{right}}\bigr)
+   = \Phi^{*} (y^{\top} M y) .
+\end{align*}
+Since $y^{\top} M y > 0$, we conclude that
+\[
+  \Phi^{*} \le \sqrt{2 \delta \, \frac{z^{\top} L z}{z^{\top} M z}} ,
+\]
+so the best threshold cut of $z$ satisfies the theorem.
+\end{proof}

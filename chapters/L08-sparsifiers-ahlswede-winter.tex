@@ -1,0 +1,384 @@
+\section{Graph Sparsifiers and the Ahlswede--Winter Theorem}\label{ch:L08}
+\chaptersource{Lecture of February 3, 2020. Based on Gary L.~Miller's
+handwritten notes. Zichao Dong's scribe notes for this lecture were used as a
+reading aid.}
+
+A sparsifier of a dense graph $G$ is a graph on the same vertices with far
+fewer edges that approximates $G$. This lecture defines two notions of
+approximation, cut preserving and spectral preserving, and builds
+sparsifiers by sampling edges at random with replacement. The analysis
+rests on the Ahlswede--Winter theorem, a matrix analogue of the Chernoff
+bound, which we state without proof. Sampling edges uniformly can require
+about as many samples as $G$ has edges. Sampling each edge with probability
+proportional to its weight times its effective resistance
+(\cref{ch:L02,ch:L03}) instead gives a spectral sparsifier with
+$O(n \log n)$ edges; this is the theorem of Spielman and Srivastava. We
+also show that upper estimates of the effective resistances suffice, at the
+cost of more samples.
+
+\subsection{Graph sparsifiers}
+
+Throughout this lecture, graphs are undirected with positive edge weights,
+and $L_G$ denotes the Laplacian of $G$ (\cref{ch:L02}).
+
+Given a graph $G = (V, E, w)$ with many more edges than vertices,
+$\abs{E} \gg \abs{V}$, we want a graph $H = (V, E', w')$ on the same vertex
+set with far fewer edges, ideally $\abs{E'}$ close to $\abs{V}$, such that
+$H$ is similar to $G$. The following two definitions make similarity
+precise. Fix $0 < \varepsilon < 1$.
+
+\begin{definition}\label{L08:def:cut}
+The graph $H$ is \emph{cut preserving} for $G$ if for every
+$S \subseteq V$,
+\[
+(1 - \varepsilon) \sum_{i \in S,\ j \notin S} w_{ij}
+  \le \sum_{i \in S,\ j \notin S} w'_{ij}
+  \le (1 + \varepsilon) \sum_{i \in S,\ j \notin S} w_{ij} .
+\]
+\end{definition}
+
+\begin{definition}[Loewner order]\label{L08:def:loewner}
+Let $A$ and $B$ be symmetric positive semidefinite $n \times n$ matrices.
+We write $A \preceq B$ if $x^{\top} A x \le x^{\top} B x$ for every
+$x \in \R^n$.
+\end{definition}
+
+\begin{definition}\label{L08:def:spectral}
+The graph $H$ is \emph{spectral preserving} for $G$ if
+\begin{equation}\label{L08:eq:spectral}
+(1 - \varepsilon) L_G \preceq L_H \preceq (1 + \varepsilon) L_G.
+\end{equation}
+\end{definition}
+
+\begin{homework}\label{L08:hw:cut}
+Show that if $H$ is spectral preserving for $G$, then $H$ is cut
+preserving for $G$, with the same $\varepsilon$.
+\end{homework}
+
+\subsection{Generating a sparse subgraph by edge sampling}
+
+Let $G = (V, E, w)$ have edges $e_1, \dots, e_m$ with weights
+$w_1, \dots, w_m$. The idea is to pick a probability for each edge,
+\[
+\begin{array}{c|c|c|c}
+\text{edge} & e_1 & \cdots & e_m\\ \hline
+\text{probability} & p_1 & \cdots & p_m
+\end{array}
+\qquad \text{where } \sum_i p_i = 1 \text{ and } p_i \ge 0,
+\]
+and to sample edges according to these probabilities.
+
+\begin{algorithm}[Sample]\label{L08:alg:sample}
+\leavevmode
+\begin{enumerate}
+\item Pick an index $i$ with probability $p_i$.
+\item Return $\frac{1}{p_i} e_i$, that is, the graph on $V$ whose only edge
+  is $e_i$, with weight $w_i / p_i$.
+\end{enumerate}
+\end{algorithm}
+
+\begin{algorithm}[$k$-Sample]\label{L08:alg:ksample}
+\leavevmode
+\begin{enumerate}
+\item Run Sample $k$ times independently (with replacement), obtaining
+  $\text{Sample}_1, \dots, \text{Sample}_k$.
+\item Let $H = \text{Sample}_1 + \dots + \text{Sample}_k$, the graph on $V$
+  whose edges are the sampled edges; an edge sampled several times gets
+  the sum of the weights of its copies.
+\item Return $H / k$, the graph $H$ with every weight divided by $k$.
+\end{enumerate}
+\end{algorithm}
+
+The question is which probabilities $p_1, \dots, p_m$ and which $k$ give
+good sparsifiers. We view a sample as a Laplacian matrix, the Laplacian of
+a graph with one edge, and the output of $k$-Sample as $1/k$ times a sum of
+$k$ such Laplacians:
+$L_{H/k} = \frac{1}{k} \sum_{j=1}^{k} L_{\text{Sample}_j}$.
+
+\subsection{Chernoff bounds}
+
+The analysis of $k$-Sample uses a matrix version of the Chernoff bound. We
+first recall the scalar version. Let $X_1, \dots, X_t$ be independent
+$0/1$ random variables with $\Pr[X_i = 1] = p$, or equivalently
+$\E[X_i] = p$. The binomial random variable is
+\[
+S_t^p = X_1 + \dots + X_t,
+\]
+and by linearity of expectation, $\E[S_t^p] = \sum_{i=1}^{t} \E[X_i] =
+p \cdot t$. The Chernoff bounds say that the two tails of the distribution
+of $S_t^p$, shaded below, have small probability.
+\begin{center}
+\begin{tikzpicture}[x=1.1cm, y=1.1cm, >=Stealth]
+  \fill[pattern=north east lines]
+    (0,0) -- plot[domain=0:1.6, samples=40]
+      (\x, {1.6*exp(-((\x-3)^2)/(2*0.8))}) -- (1.6,0) -- cycle;
+  \fill[pattern=north east lines]
+    (4.4,0) -- plot[domain=4.4:6.2, samples=40]
+      (\x, {1.6*exp(-((\x-3)^2)/(2*0.8))}) -- (6.2,0) -- cycle;
+  \draw (0,0) -- (6.4,0);
+  \draw (0,0) -- (0,1.9);
+  \draw[thick] plot[domain=0:6.2, samples=100]
+    (\x, {1.6*exp(-((\x-3)^2)/(2*0.8))});
+  \draw (3,0) -- (3,2.1);
+  \draw (1.6,0) -- (1.6,{1.6*exp(-((1.6-3)^2)/(2*0.8))});
+  \draw (4.4,0) -- (4.4,{1.6*exp(-((4.4-3)^2)/(2*0.8))});
+  \node[below] at (1.6,0) {$(1-\beta)pt$};
+  \node[below] at (3,0) {$p \cdot t$};
+  \node[below] at (4.4,0) {$(1+\beta)pt$};
+  \node[below right] at (5.2,0) {value $x$};
+  \node[left, align=right] at (-0.1,1.0) {$\Pr[S_t^p = x]$};
+\end{tikzpicture}
+\end{center}
+
+\begin{theorem}[Chernoff bounds]\label{L08:thm:chernoff}
+Let $S_t^p$ be as above. For every $0 \le \beta < 1$,
+\begin{align*}
+\Pr\bigl[S_t^p < (1 - \beta) pt\bigr] &< e^{-\beta^2 pt / 2},\\
+\Pr\bigl[S_t^p > (1 + \beta) pt\bigr] &< e^{-\beta^2 pt / 3}.
+\end{align*}
+\end{theorem}
+
+We state these bounds without proof.
+
+\subsection{Ahlswede--Winter theorem}
+
+The Ahlswede--Winter theorem, which we call AW, is the analogue of the
+Chernoff bounds for sums of random positive semidefinite matrices.
+
+\begin{theorem}[Ahlswede--Winter~{\cite{ahlswede2002strong}}]\label{L08:thm:aw}
+Let $Y_1, \dots, Y_k$ be independent, identically distributed random
+symmetric positive semidefinite (SPSD) $n \times n$ matrices with
+$\E[Y_i] = Z$, and let $\mu > 0$ be such that $Y_i \preceq \mu Z$
+for every possible value of $Y_i$. Then for every
+\added{$0 < \varepsilon \le 1$},
+\[
+\Pr\Bigl[(1 - \varepsilon) Z \mathrel{\added{\preceq}} \frac{1}{k} \sum_{i=1}^{k} Y_i
+  \mathrel{\added{\preceq}} (1 + \varepsilon) Z\Bigr]
+  \ge 1 - 2n e^{-c \varepsilon^2 k / \mu},
+\]
+where the constant $c = 1/4$ works.
+\end{theorem}
+
+We state AW without proof; \cref{ch:L11} derives a version of it from
+Tropp's matrix Chernoff bound. We now do some examples.
+
+\begin{example}\label{L08:ex:identity}
+Set $Z = I^{n \times n}$, and let $E_i$ be the $n \times n$ matrix whose
+only nonzero entry is a $1$ in position $(i, i)$:
+\[
+E_i = \begin{pmatrix} 0 & & & & \\ & \ddots & & & \\ & & 1 & & \\
+  & & & \ddots & \\ & & & & 0 \end{pmatrix}.
+\]
+Define the random matrix $Y$ by picking $i \in \{1, \dots, n\}$ uniformly
+at random and returning $n E_i$. Then
+\[
+\E[Y] = \sum_{i=1}^{n} \frac{1}{n}\, n E_i = \sum_i E_i = I.
+\]
+Moreover $n E_i \preceq n I$, since $x^{\top} (n E_i) x = n x_i^2 \le n
+x^{\top} x$, so $\mu = n$ works.
+
+We pick $k$ so that the failure probability $2n e^{-c \varepsilon^2 k / n}$
+in AW is small. Try $k = c' n \log n$ for a constant $c'$, with natural
+logarithms:
+\[
+2n e^{-c \varepsilon^2 k / n} = 2n (e^{\log n})^{-c' c \varepsilon^2}
+  = 2n \cdot n^{-c' c \varepsilon^2}.
+\]
+Setting $c' c \varepsilon^2 = 2$, that is, $c' = 2 / (c \varepsilon^2)$,
+gives $2n / n^2 = 2 / n$. So with $k \ge 2n \log n/(c \varepsilon^2) =
+8 n \log n / \varepsilon^2$ samples,
+$(1 - \varepsilon) I \preceq \frac1k \sum_i Y_i \preceq (1 + \varepsilon) I$
+holds with probability at least $1 - 2/n$.
+\end{example}
+
+\added{\begin{remark}
+The restriction $\varepsilon \le 1$ in AW cannot be dropped. In
+\cref{L08:ex:identity} with $n = 100$, $k = 1$ and $\varepsilon = 50$, the
+single sample $Y_1 = 100 E_i$ has the eigenvalue $100 > 1 + \varepsilon$,
+so the event in AW never occurs, while the bound would give probability at
+least $1 - 200 e^{-2500/400} = 1 - 200 e^{-6.25} > 0.6$.
+\end{remark}}
+
+For an edge $e = (i, j)$, let $H_e = H_{ij}$ be the Laplacian of the graph
+on $V$ whose only edge is $e$, with weight $1$:
+\[
+H_{ij} = \begin{pmatrix} \ddots & & & \\ & 1 & -1 & \\ & -1 & 1 & \\
+  & & & \ddots \end{pmatrix} = H_e,
+\]
+with entries $1$ in positions $(i,i)$ and $(j,j)$, entries $-1$ in
+positions $(i,j)$ and $(j,i)$, and zeros elsewhere. Then
+\[
+L_G = \sum_{e \in E} w_e H_e .
+\]
+Whether $H_e \preceq \alpha L_G$ depends on the effective resistance
+$\ER_e$ between the endpoints of $e$.
+
+\begin{homework}\label{L08:hw:ER}
+\added{Let $G$ be connected, let $e \in E$, and let $\alpha \ge 0$.} Show that
+$H_e \preceq \alpha L_G$ if and only if $\alpha \ge \ER_e$.
+\added{(\Cref{ch:L09} proves the forward implication.)}
+\end{homework}
+
+\begin{example}\label{L08:ex:uniform}
+Let $Z = L_G$. Assume that $G$ is connected and that $w_e = 1$ for every edge, and pick
+each edge uniformly: define
+\[
+Y \coloneqq m H_e \quad \text{for } e \in E \text{ chosen uniformly at
+random}.
+\]
+Then
+\[
+\E[Y] = \sum_{e \in E} \frac{1}{m}\, m H_e = \sum_{e \in E} H_e = L_G .
+\]
+AW needs $m H_e \preceq \mu L_G$ for every $e$, that is,
+$H_e \preceq \frac{\mu}{m} L_G$. By \cref{L08:hw:ER}, this holds if and
+only if $\ER_e \le \frac{\mu}{m}$, that is, $m \ER_e \le \mu$.
+
+If $e$ is an isthmus (a bridge), then $\ER_e = 1$: a unit current between
+the endpoints of $e$ must flow entirely through $e$. Thus if $G$ has an
+isthmus, we need $\mu \ge m$. With $\mu = m$, the bound in AW is
+$2n e^{-\varepsilon^2 k/(4m)}$, which by the computation of
+\cref{L08:ex:identity} is at most $2/n$ once
+$k \ge 8 m \log n / \varepsilon^2$: that is $O(m \log m)$ samples for fixed
+$\varepsilon$. Each edge is then sampled $k/m = \Omega(\log n)$ times on
+average, so sampling gives back essentially all of $G$, and $H$ is not
+sparse.
+\end{example}
+
+\subsection{Picking edges by effective resistance}
+
+Picking edges uniformly performs badly, because a single edge of large
+effective resistance forces $\mu$ to be large. We instead pick each edge
+with probability proportional to $w(e) \ER_e$. The normalizing constant is
+the sum of these numbers.
+
+\begin{claim}\label{L08:claim:sumER}
+If $G$ is connected and has unit weights, then
+$\sum_{e \in E} \ER_e = n - 1$.
+\end{claim}
+
+For a tree the claim is immediate: each of its $n - 1$ edges is an
+isthmus, with effective resistance $1$. In general it is the case of unit
+weights of the following theorem.
+
+\begin{theorem}[Foster's theorem]\label{L08:thm:foster}
+If $G = (V, E, w)$ is connected and has $n$ vertices, then
+\[
+\sum_{e \in E} w(e) \ER_e = n - 1.
+\]
+\end{theorem}
+
+\added{\begin{proof}
+For an edge $e = (a, b)$, let $\chi_e = \chi_a - \chi_b$, where $\chi_a$
+and $\chi_b$ are the characteristic vectors of the vertices $a$ and $b$, so
+that
+$H_e = \chi_e \chi_e^{\top}$. By the definition of effective resistance
+(\cref{ch:L02}), $\ER_e = v_a - v_b = \chi_e^{\top} v$, where $v$ is a
+vector of voltages that sends a unit current from $a$ to $b$, that is,
+$L_G v = \chi_e$. Since $G$ is connected, $\Ker(L_G)$ is spanned by $\one$
+(\cref{ch:L02}), so we can write
+$L_G = \sum_{i=2}^{n} \lambda_i u_i u_i^{\top}$ with orthonormal
+$u_2, \dots, u_n \perp \one$ and $\lambda_i > 0$. Let
+$L_G^{\dagger} = \sum_{i=2}^{n} \lambda_i^{-1} u_i u_i^{\top}$. Then
+$L_G L_G^{\dagger} \chi_e = \chi_e$ because $\chi_e \perp \one$, so
+$v = L_G^{\dagger} \chi_e + c \one$ for some $c \in \R$, and
+\[
+\ER_e = \chi_e^{\top} L_G^{\dagger} \chi_e = \Tr\bigl(L_G^{\dagger} H_e\bigr).
+\]
+Summing over the edges and using $L_G = \sum_e w(e) H_e$,
+\[
+\sum_{e \in E} w(e) \ER_e = \Tr\Bigl(L_G^{\dagger} \sum_{e \in E} w(e) H_e\Bigr)
+  = \Tr\bigl(L_G^{\dagger} L_G\bigr)
+  = \Tr\Bigl(\sum_{i=2}^{n} u_i u_i^{\top}\Bigr) = n - 1. \qedhere
+\]
+\end{proof}}
+
+By Foster's theorem, the numbers $p_e = w(e) \ER_e / (n-1)$ form a
+probability distribution on $E$. Our random $n \times n$ SPSD matrix $Y$ is
+defined as follows.
+\begin{enumerate}
+\item Pick $e$ with probability
+  $p_e = \dfrac{w(e) \ER_e}{n - 1}$.
+\item Return
+  $\dfrac{w(e)}{p_e} H_e = \dfrac{(n-1)\, w(e)}{w(e) \ER_e} H_e
+  = \dfrac{n - 1}{\ER_e} H_e$.
+\end{enumerate}
+Then
+\[
+\E[Y] = \sum_{e \in E} p_e \Bigl(\frac{w(e)}{p_e}\Bigr) H_e
+      = \sum_{e \in E} w(e) H_e = L_G.
+\]
+We need $\mu$ such that $\frac{n-1}{\ER_e} H_e \preceq \mu L_G$ for every
+$e$, that is,
+\[
+H_e \preceq \mu \Bigl(\frac{\ER_e}{n - 1}\Bigr) L_G .
+\]
+By \cref{L08:hw:ER}, this holds if and only if
+$\ER_e \le \mu \ER_e/(n - 1)$, that is, since $\ER_e > 0$, if and only if
+$\mu \ge n - 1$. Thus $\mu = n$ works, and by the computation of
+\cref{L08:ex:identity}, AW gives concentration with probability at least
+$1 - 2/n$ once $k \ge c' n \log n$ with $c' = 2/(c \varepsilon^2) =
+8/\varepsilon^2$.
+
+The average $\frac{1}{k} \sum_i Y_i$ is the Laplacian of a graph with at
+most $k$ edges, since each $Y_i$ is a positive multiple of some $H_e$.
+
+\begin{theorem}[Spielman and Srivastava~{\cite{spielman2011graph}}]\label{L08:thm:ss}
+Let $G$ be a connected graph on $n \ge 2$ vertices and \added{$0 < \varepsilon
+\le 1$}. Let $H$ be the output of $k$-Sample with the probabilities
+$p_e = w(e) \ER_e/(n-1)$ and $k \ge 8 n \log n / \varepsilon^2$ samples.
+Then $H$ has at most $k$ edges, and with probability at least
+$1 - 2/n$,
+\[
+(1 - \varepsilon) L_G \preceq L_H \preceq (1 + \varepsilon) L_G.
+\]
+\end{theorem}
+
+\begin{proof}
+The Laplacian of $H$ is $\frac1k \sum_{i=1}^{k} Y_i$ for independent copies
+$Y_1, \dots, Y_k$ of the matrix $Y$ above. Apply AW with $Z = L_G$ and
+$\mu = n$, and the computation of \cref{L08:ex:identity}.
+\end{proof}
+
+In particular, for fixed $\varepsilon$, sampling $O(n \log n)$ times in
+proportion to $w(e) \ER_e$ gives, with high probability, a spectral
+sparsifier with $O(n \log n)$ edges.
+
+Five questions remain at this point; we list them with their answers.
+\begin{enumerate}
+\item Spectral sparsifiers with a linear number of edges exist~\cite{batson2012twice}.
+\item A spectral sparsifier with $O(n \log n)$ edges can be found quickly.
+\item AW still needs a proof; \cref{ch:L11} returns to it.
+\item Exact effective resistances are not needed; see the next subsection.
+\item Foster's theorem is proved after its statement,
+  \cref{L08:thm:foster}.
+\end{enumerate}
+
+\subsection{Upper estimates of effective resistances}
+
+Suppose that we know numbers $P_e$ with $P_e \ge \ER_e$ for every
+$e \in E$. Set
+\[
+t = \sum_{e \in E} w_e P_e ,
+\]
+so that $t \ge \sum_e w_e \ER_e = n - 1$ by Foster's theorem. Our
+probabilities are $P'_e = w_e P_e / t$, and $Y$ is defined as follows.
+\begin{enumerate}
+\item Pick $e$ with probability $P'_e$.
+\item Return $\dfrac{w_e}{P'_e} H_e = \dfrac{t}{P_e} H_e$.
+\end{enumerate}
+As before, $\E[Y] = \sum_e P'_e (w_e/P'_e) H_e = L_G$. Further,
+$Y \preceq \mu L_G$ for every outcome if
+$\frac{t}{P_e} H_e \preceq \mu L_G$ for every $e$, and by
+\cref{L08:hw:ER},
+\begin{align*}
+\frac{t}{P_e} H_e \preceq \mu L_G
+  \quad&\text{if and only if}\quad H_e \preceq \frac{P_e}{t} \mu L_G\\
+  &\text{if and only if}\quad \ER_e \le \frac{P_e}{t} \mu\\
+  &\text{if and only if}\quad \mu \ge t \frac{\ER_e}{P_e} .
+\end{align*}
+Since $\ER_e \le P_e$, the last condition holds for every $e$ whenever
+$\mu \ge t$. With $\mu = t$, the computation of \cref{L08:ex:identity}
+shows that AW gives concentration for $k \ge 8 t \log n / \varepsilon^2$,
+which is $O(t \log t)$ for fixed $\varepsilon$ because $n \le t + 1$. Since
+$t \ge n - 1$, using the estimates $P_e$ may need more samples.

@@ -1,0 +1,624 @@
+\section{Golden--Thompson Inequality via Weyl's Majorant Theorem}\label{ch:L10}
+\chaptersource{Lecture of February 7, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+For real numbers, $e^{a+b} = e^{a} e^{b}$. For matrices this identity fails,
+and the Golden--Thompson inequality is what survives of it under the trace:
+$\Tr(e^{A+B}) \le \Tr(e^{A} e^{B})$ for symmetric $A$ and $B$. This lecture
+proves it. The proof uses both eigenvalues and singular values, so we first
+collect the necessary linear algebra over the complex numbers: the Schur
+decomposition, the singular value decomposition and the polar decomposition.
+The key tools are Weyl's majorant theorem, which bounds products of the
+largest eigenvalues (in modulus) by products of the largest singular
+values, and the Lie product formula, which writes $e^{A+B}$ as a limit of
+products of $e^{A/N}$ and $e^{B/N}$. We prove Weyl's theorem with a
+Courant--Fischer theorem for singular values (\cref{ch:L09}) and an
+interlacing theorem.
+
+\subsection{Golden--Thompson inequality}
+
+\begin{theorem}[Golden--Thompson]\label{L10:thm:gt}
+For all symmetric $A, B \in \R^{n \times n}$,
+\begin{equation}\label{L10:eq:gt}
+  \Tr\bigl(e^{A+B}\bigr) \le \Tr\bigl(e^{A} e^{B}\bigr).
+\end{equation}
+\end{theorem}
+
+\begin{remark}
+For \added{symmetric} $A$ and $B$, $e^{A+B} = e^{A} e^{B}$ if and only if
+$AB = BA$; we do not use this fact and omit its proof. The inequality does
+not extend to three matrices: in general,
+\[
+  \Tr\bigl(e^{A+B+C}\bigr) \not\le \Tr\bigl(e^{A} e^{B} e^{C}\bigr) .
+\]
+\end{remark}
+
+The proof uses both eigenvalues and singular values. For intuition, it
+helps to think of $e^{A}$ as a transition matrix.
+
+\begin{definition}
+A matrix $B$ is \emph{similar} to $A$ if there is an invertible $P$ such
+that $B = P^{-1} A P$.
+\end{definition}
+
+Similarity preserves the rank, the eigenvalues, the trace and the minimal
+polynomial. It does not preserve the angles between eigenvectors, nor the
+singular values (defined below).
+
+\subsection{Real linear algebra needs complex numbers}
+
+A real matrix can have nonreal eigenvalues, so even for real matrices we
+need complex vectors and complex matrices. Let
+$\C = \{a + ib \mid a, b \in \R\}$, and let $z^{*} = (a + ib)^{*} = a - ib$
+denote the complex conjugate.
+
+\begin{definition}
+The \emph{conjugate transpose} (or \emph{Hermitian transpose}) of
+$A \in \C^{p \times q}$ is the matrix $A^{*} \in \C^{q \times p}$ with
+$(A^{*})_{ij} = A_{ji}^{*}$. A matrix
+$U \in \C^{n \times n}$ is \emph{unitary} if
+$U^{*} U = I$.
+\end{definition}
+
+If $U$ is unitary, then $U^{*} = U^{-1}$, and
+hence also $U U^{*} = I$. Thus the unitary matrices are
+closed under conjugate transposes and under products. On $\C^n$ we use the
+inner product $\ip{a}{b} = a^{*} b$. Unitary matrices preserve it:
+$\ip{U a}{U b} = a^{*} U^{*} U b =
+\ip{a}{b}$.
+
+\begin{definition}
+A matrix $A$ is \emph{unitarily similar} to $B$ if
+$A = U^{-1} B U = U^{*} B U$ for
+some unitary $U$.
+\end{definition}
+
+\begin{theorem}[Schur decomposition]\label{L10:thm:schur}
+Let $A \in \C^{n \times n}$ have eigenvalues $\lambda_1, \dots, \lambda_n$
+(with multiplicity), ordered so that
+$\abs{\lambda_1} \ge \abs{\lambda_2} \ge \dots \ge \abs{\lambda_n}$. Then
+there is a unitary $U$ such that
+$U^{*} A U$ is upper triangular with
+$(U^{*} A U)_{ii} = \lambda_i$ for every $i$.
+\end{theorem}
+
+\begin{proof}
+The proof is Gram--Schmidt orthogonalization, applied repeatedly.
+\added{We induct on $n$; the case $n = 1$ is trivial. Let $u_1$ be a unit
+eigenvector for $\lambda_1$. By Gram--Schmidt, extend $u_1$ to an
+orthonormal basis $u_1, \dots, u_n$ of $\C^n$, and let $U_1$ be
+the unitary matrix with columns $u_1, \dots, u_n$. The first column of
+$U_1^{*} A U_1$ is
+$U_1^{*} A u_1 = \lambda_1 U_1^{*} u_1 = \lambda_1 e_1$,
+so
+\[
+  U_1^{*} A U_1 =
+  \begin{pmatrix} \lambda_1 & w^{*} \\ 0 & A' \end{pmatrix}
+\]
+for some $w \in \C^{n-1}$ and $A' \in \C^{(n-1) \times (n-1)}$. Expanding
+the characteristic polynomial along the first column shows that the
+eigenvalues of $A'$ are $\lambda_2, \dots, \lambda_n$. By induction there
+is a unitary $U'$ such that $U'^{*} A' U'$ is
+upper triangular with diagonal $\lambda_2, \dots, \lambda_n$. Then
+$U = U_1 \bigl(\begin{smallmatrix} 1 & 0 \\ 0 &
+U' \end{smallmatrix}\bigr)$ is unitary, and
+$U^{*} A U$ is upper triangular with diagonal
+$\lambda_1, \dots, \lambda_n$.}
+\end{proof}
+
+Thus a matrix in $\C^{n \times n}$ always has $n$ eigenvalues, counted
+with multiplicity, although it may not have $n$ linearly independent
+eigenvectors.
+
+\begin{theorem}[Singular value decomposition]\label{L10:thm:svd}
+Let $A \in \R^{n \times n}$ be nonzero, and let $r = \rank(A)$. There are
+$U, V \in \R^{n \times r}$ with
+$U^{\top} U = V^{\top} V = I$ and
+\[
+  A = U \Lambda V^{\top},
+  \qquad\text{where }
+  \Lambda = \begin{pmatrix} \sigma_1 & & \\ & \ddots & \\ & & \sigma_r
+  \end{pmatrix},
+  \quad \sigma_1 \ge \dots \ge \sigma_r > 0.
+\]
+\end{theorem}
+
+\begin{proof}
+The matrix $A^{\top} A$ is SPSD (symmetric positive semidefinite), since
+$x^{\top} A^{\top} A x = \norm{Ax}_2^2 \ge 0$. By the spectral theorem,
+$A^{\top} A = \bar{Q} \bar{\Lambda}^2 \bar{Q}^{\top}$ with $\bar{Q}$
+orthogonal and $\bar{\Lambda}$ diagonal with nonnegative entries, in
+decreasing order. If $A^{\top} A x = 0$, then $\norm{Ax}_2^2 =
+x^{\top} A^{\top} A x = 0$, so $\Ker(A^{\top} A) = \Ker(A)$, and
+$A^{\top} A$ has exactly $r$ positive eigenvalues. Let $Q \in \R^{n \times
+r}$ be $\bar{Q}$ with the eigenvectors of eigenvalue zero removed, and let
+$\Lambda$ be $\bar{\Lambda}$ with the zero entries removed. Thus
+\[
+  A^{\top} A = Q \Lambda^2 Q^{\top}, \qquad Q^{\top} Q = I .
+\]
+We take $V = Q$, and it remains to find $U$. Note that
+\[
+  (A A^{\top}) A Q = A (A^{\top} A Q) = A Q \Lambda^2 ,
+\]
+so the columns of $AQ$ are eigenvectors of $AA^{\top}$ with eigenvalues
+$\sigma_1^2, \dots, \sigma_r^2$. Set $U = A Q \Lambda^{-1}$. Then
+\[
+  U^{\top} U
+  = \Lambda^{-1} Q^{\top} A^{\top} A Q \Lambda^{-1}
+  = \Lambda^{-1} Q^{\top} Q \Lambda^2 Q^{\top} Q \Lambda^{-1} = I ,
+\]
+and
+\[
+  U^{\top} A Q = \Lambda^{-1} Q^{\top} A^{\top} A Q
+  = \Lambda^{-1} Q^{\top} Q \Lambda^2 = \Lambda .
+\]
+\added{Finally, $AQ = U \Lambda$ gives
+$U \Lambda Q^{\top} = A Q Q^{\top}$. The matrix $I - Q Q^{\top}$
+is the orthogonal projection onto the span of the removed eigenvectors,
+which is $\Ker(A^{\top} A) = \Ker(A)$, so $A (I - Q Q^{\top}) = 0$.} Thus
+$A = U \Lambda Q^{\top}$, and then
+$A A^{\top} = U \Lambda^2 U^{\top}$.
+\end{proof}
+
+\begin{definition}
+The diagonal entries $\sigma_1, \dots, \sigma_r$ of $\Lambda$ are the
+\emph{singular values} of $A$. \added{More generally, for
+$A \in \C^{p \times q}$ the matrix $A^{*} A$ is Hermitian and positive
+semidefinite, and the singular values
+$\sigma_1(A) \ge \dots \ge \sigma_q(A) \ge 0$ are the square roots of its
+eigenvalues. For real $A \in \R^{n \times n}$ these are
+$\sigma_1, \dots, \sigma_r$ followed by $n - r$ zeros, because
+$A^{\top} A = Q \Lambda^2 Q^{\top}$. We write $\operatorname{sing}(A)$ for
+the list of singular values. The proof of \cref{L10:thm:svd} works
+verbatim over $\C$, with $A^{*}$ in place of $A^{\top}$.}
+\end{definition}
+
+The singular value decomposition gives a second factorization. Since
+$V^{\top} V = I$ and $U^{\top} U = I$,
+\[
+  A = U \Lambda V^{\top} V U^{\top} U V^{\top}
+    = U \Lambda U^{\top} (U V^{\top}) .
+\]
+\added{When $r < n$, the matrix $U V^{\top}$ has rank $r$ and is
+not orthogonal. To repair this, extend the columns of $U$ and of
+$V$ to orthonormal bases of $\R^n$, giving orthogonal matrices
+$\hat{U}, \hat{V} \in \R^{n \times n}$, and let
+$\hat{\Lambda} = \diag(\sigma_1, \dots, \sigma_r, 0, \dots, 0)$. Then still
+$A = \hat{U} \hat{\Lambda} \hat{V}^{\top}$, and the same
+computation gives}
+\[
+  A = \hat{U} \hat{\Lambda} \hat{U}^{\top}
+      (\hat{U} \hat{V}^{\top}) = M \cdot P ,
+\]
+with $M = \hat{U} \hat{\Lambda} \hat{U}^{\top}$ SPSD
+and $P = \hat{U} \hat{V}^{\top}$ orthogonal (that is, real and
+unitary).
+
+\begin{theorem}[Polar decomposition]\label{L10:thm:polar}
+For every $A \in \R^{n \times n}$ there are an SPSD matrix $M$ and an
+orthogonal matrix $P$ such that $A = MP$.
+\end{theorem}
+
+\begin{example}\label{L10:ex:shear}
+Let
+\[
+  A = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix} .
+\]
+Its eigenvalues are $\lambda_1 = \lambda_2 = 1$, and $\sigma_1 \cdot
+\sigma_2 = \abs{\det(A)} = 1$. \added{Explicitly,
+$A^{\top} A = \bigl(\begin{smallmatrix} 1 & 1 \\ 1 & 2
+\end{smallmatrix}\bigr)$ has eigenvalues $(3 \pm \sqrt{5})/2$, so
+$\sigma_1 = (1 + \sqrt{5})/2$ and $\sigma_2 = (\sqrt{5} - 1)/2$.} The
+matrix $A$ maps the unit circle onto an ellipse whose semi-axes are
+$\sigma_1 u_1$ and $\sigma_2 u_2$, where $u_1, u_2$ are the left singular
+vectors (the columns of $U$):
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+  \begin{scope}
+    \draw (-1.3,0) -- (1.3,0); \draw (0,-1.3) -- (0,1.3);
+    \draw[thick] (0,0) circle (1);
+  \end{scope}
+  \draw[-{Stealth},thick] (1.6,0) -- node[above] {$A$} (2.6,0);
+  \begin{scope}[xshift=4.4cm]
+    \draw (-1.7,0) -- (1.7,0); \draw (0,-1.3) -- (0,1.3);
+    \draw[thick, rotate=31.7] (0,0) ellipse (1.618 and 0.618);
+    \draw[-{Stealth}] (0,0) -- (1.377,0.850)
+      node[anchor=south west, inner sep=1pt] {$\sigma_1 u_1$};
+    \draw[-{Stealth}] (0,0) -- (-0.325,0.526)
+      node[anchor=south east, inner sep=1pt] {$\sigma_2 u_2$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+Weyl's theorem (\cref{L10:thm:weyl} below) with $k = 1$ gives
+$\abs{\lambda_1} \le \sigma_1$, here $1 \le (1 + \sqrt{5})/2$, and its
+corollary (\cref{L10:cor:weyl}) with $k = 2$ and $m = 1$ gives
+$\lambda_1 + \lambda_2 \le \sigma_1 + \sigma_2$, here $2 \le \sqrt{5}$.
+\added{With $k = 2$, both sides of Weyl's inequality equal
+$\abs{\det(A)} = 1$, so $\lambda_2 = 1/\lambda_1 \ge 1/\sigma_1 = \sigma_2$.}
+Thus $\lambda_2 \ge \sigma_2$.
+\end{example}
+
+\begin{corollary}\label{L10:cor:det}
+For every \added{$A \in \C^{n \times n}$} with eigenvalues
+$\lambda_1, \dots, \lambda_n$ and singular values
+$\sigma_1, \dots, \sigma_n$,
+\[
+  \abs{\det(A)} = \Bigl\lvert \prod_i \lambda_i \Bigr\rvert
+  = \prod_i \sigma_i .
+\]
+\end{corollary}
+
+\begin{proof}
+\added{By the Schur decomposition,
+$\det(A) = \det(U^{*} A U) = \prod_i \lambda_i$, the
+determinant of an upper triangular matrix. Moreover
+$\abs{\det(A)}^2 = \det(A^{*}) \det(A) = \det(A^{*} A) = \prod_i \sigma_i^2$,
+since the eigenvalues of $A^{*} A$ are the $\sigma_i^2$.}
+\end{proof}
+
+\subsection{Weyl's majorant theorem}
+
+\begin{theorem}[Weyl]\label{L10:thm:weyl}
+Let \added{$A \in \C^{n \times n}$} have singular values
+$\sigma_1 \ge \dots \ge \sigma_n \ge 0$ and eigenvalues
+$\lambda_1, \dots, \lambda_n$, ordered so that
+$\abs{\lambda_1} \ge \abs{\lambda_2} \ge \dots \ge \abs{\lambda_n}$. Then
+\[
+  \Bigl\lvert \prod_{i=1}^{k} \lambda_i \Bigr\rvert \le \prod_{i=1}^{k} \sigma_i
+  \qquad \text{for every } k, \ 1 \le k \le n.
+\]
+\end{theorem}
+
+\begin{corollary}\label{L10:cor:weyl}
+Under the hypotheses of \cref{L10:thm:weyl},
+\[
+  \sum_{i=1}^{k} \abs{\lambda_i}^m \le \sum_{i=1}^{k} \sigma_i^m
+  \qquad \text{for every } k, \ 1 \le k \le n, \text{ and every }
+  m \in \{1, 2, \dots\}.
+\]
+\end{corollary}
+
+The corollary is proved after the theorem. The proof of the theorem needs
+two tools: a Courant--Fischer theorem for singular values, and an
+interlacing theorem.
+
+\begin{theorem}[Courant--Fischer for singular values]\label{L10:thm:cfsing}
+Let \added{$A \in \C^{p \times q}$} and $1 \le k \le q$. Then, with $T$ and
+$S$ ranging over subspaces of $\C^q$ and $x$ over their nonzero vectors,
+\begin{align*}
+  \sigma_k(A) &= \min_{\dim(T) = q-k+1} \; \max_{x \in T}
+    \frac{\norm{Ax}_2}{\norm{x}_2},\\
+  \sigma_k(A) &= \max_{\dim(S) = k} \; \min_{x \in S}
+    \frac{\norm{Ax}_2}{\norm{x}_2}.
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+\added{We have $\norm{Ax}_2^2 / \norm{x}_2^2 = x^{*} A^{*} A x / x^{*} x$, the
+Rayleigh quotient of $A^{*} A$, whose $k$-th largest eigenvalue is
+$\sigma_k(A)^2$. The Courant--Fischer theorem (\cref{L09:thm:cf}) and its
+proof hold verbatim for Hermitian matrices, with $x^{*}$ in place of
+$x^{\top}$. Applying it to $A^{*} A$ and taking square roots, which
+preserves the order, gives both formulas.}
+\end{proof}
+
+\begin{definition}
+Let $a_0 \le a_1 \le \dots \le a_n$ and $b_1 \le \dots \le b_n$ be real
+numbers. The sequence $\langle b \rangle$ \emph{interlaces} with
+$\langle a \rangle$ if
+\[
+  a_0 \le b_1 \le a_1 \le b_2 \le \dots \le b_n \le a_n .
+\]
+\end{definition}
+
+\begin{theorem}[Cauchy]\label{L10:thm:cauchy}
+Let $A \in \R^{(n+1) \times (n+1)}$ be \added{symmetric}, and let $A_1$ be
+$A$ with \added{row $i$ and column $i$} removed, for some $i$. Then
+$\lambda(A_1)$ interlaces with $\lambda(A)$.
+\end{theorem}
+
+We do not prove Cauchy's theorem; it follows from Courant--Fischer in the
+same way as the next theorem, which is its analogue for singular values.
+
+\begin{theorem}\label{L10:thm:singinterlace}
+Let \added{$A \in \C^{p \times q}$}, and let $A_1$ be $A$ with a column
+removed \added{(if $q \ge 2$)} or a row removed \added{(if $p \ge 2$)}.
+Then the singular values interlace:
+\[
+  \sigma_k(A) \ge \sigma_k(A_1) \ge \sigma_{k+1}(A)
+  \qquad \added{\text{for } 1 \le k \le q - 1} .
+\]
+\added{If a row is removed, then also $\sigma_q(A) \ge \sigma_q(A_1)$.}
+\end{theorem}
+
+\begin{proof}
+Suppose first that $B = A_1$ is $A$ with the first column removed. Let
+$W = \{x \in \C^q \mid x_1 = 0\}$. For $y \in \C^{q-1}$, write
+$\hat{y} = (0, y) \in W$; then $B y = A \hat{y}$ and
+$\norm{y}_2 = \norm{\hat{y}}_2$, so the quotients of $B$ on a subspace
+$T' \subseteq \C^{q-1}$ are the quotients of $A$ on the subspace
+$\hat{T}' = \{\hat{y} \mid y \in T'\}$ of $W$. Fix $k \le q - 1$.
+
+For every subspace $T \subseteq \C^q$ with $\dim T = q - k + 1$, the
+intersection $T \cap W$ has dimension at least $q - k$, so it contains
+$\hat{T}'$ for some subspace $T' \subseteq \C^{q-1}$ with
+$\dim T' = q - k = (q - 1) - k + 1$. Hence
+\begin{align*}
+  \max_{x \in T} \frac{\norm{Ax}_2}{\norm{x}_2}
+  &\ge \max_{x \in T \cap W} \frac{\norm{Ax}_2}{\norm{x}_2}
+   \ge \max_{y \in T'} \frac{\norm{By}_2}{\norm{y}_2}
+   \ge \sigma_k(B) ,
+\end{align*}
+by \cref{L10:thm:cfsing} for $B$. Taking the minimum over $T$ gives
+$\sigma_k(A) \ge \sigma_k(B)$.
+
+For every subspace $S \subseteq \C^q$ with $\dim S = k + 1$, the
+intersection $S \cap W$ has dimension at least $k$, so it contains
+$\hat{S}'$ for some $S' \subseteq \C^{q-1}$ with $\dim S' = k$. Hence
+\[
+  \min_{x \in S} \frac{\norm{Ax}_2}{\norm{x}_2}
+  \le \min_{x \in S \cap W} \frac{\norm{Ax}_2}{\norm{x}_2}
+  \le \min_{y \in S'} \frac{\norm{By}_2}{\norm{y}_2}
+  \le \sigma_k(B) .
+\]
+Taking the maximum over $S$ gives $\sigma_{k+1}(A) \le \sigma_k(B)$.
+Removing another column reduces to this case: replacing $A$ by $A\Pi$ for
+a permutation matrix $\Pi$ replaces $A^{*} A$ by the similar matrix
+$\Pi^{\top} A^{*} A \Pi$, so it does not change the singular values.
+
+\added{Now suppose that $A_1$ is $A$ with a row $a^{*}$ removed, so that
+$A_1^{*} A_1 = A^{*} A - a a^{*}$ and
+$\norm{A_1 x}_2^2 = \norm{Ax}_2^2 - \abs{a^{*} x}^2$. Then
+$\norm{A_1 x}_2 \le \norm{A x}_2$ for every $x$, so
+$\sigma_k(A_1) \le \sigma_k(A)$ for all $k \le q$ by
+\cref{L10:thm:cfsing}. On the subspace $W' = \{x \mid a^{*} x = 0\}$, of
+dimension at least $q - 1$, the two quotients agree. For $S$ with
+$\dim S = k + 1$, the intersection $S \cap W'$ contains a subspace $S'$ of
+dimension $k$, and the second chain above, with $W'$ for $W$ and $A_1$ for
+$B$, gives $\sigma_{k+1}(A) \le \sigma_k(A_1)$.}
+\end{proof}
+
+\begin{proof}[Proof of Weyl's theorem]
+Let $X \in \C^{n \times n}$. A unitary similarity changes neither the
+eigenvalues nor the singular values, since
+$(U^{*} X U)^{*} (U^{*} X U) =
+U^{*} X^{*} X U$. By the Schur decomposition
+(\cref{L10:thm:schur}) we may therefore assume that $X$ is upper triangular
+with
+\[
+  \diag(X) = \begin{pmatrix} \lambda_1 & & \\ & \ddots & \\ & & \lambda_n
+  \end{pmatrix},
+  \qquad \abs{\lambda_i} \ge \abs{\lambda_{i+1}} .
+\]
+Let $X_k$ be the upper left $k \times k$ principal submatrix of $X$. It is
+upper triangular with diagonal $\lambda_1, \dots, \lambda_k$. We obtain
+$X_k$ from $X$ by removing the last $n - k$ columns and then the last
+$n - k$ rows, one at a time; by \cref{L10:thm:singinterlace}, no step
+increases any of the first $k$ singular values. Hence, by
+\cref{L10:cor:det},
+\[
+  \abs{\lambda_1 \cdots \lambda_k} = \abs{\det(X_k)}
+  = \sigma_1(X_k) \cdots \sigma_k(X_k)
+  \le \sigma_1(X) \cdots \sigma_k(X) . \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of \cref{L10:cor:weyl}]
+\added{Fix $k$ and $m$, and write $x_i = \abs{\lambda_i}$ and
+$y_i = \sigma_i$; both sequences are nonincreasing and nonnegative. Let $p$
+be the number of indices $i \le k$ with $x_i > 0$. The terms with
+$p < i \le k$ contribute $0$ on the left and at least $0$ on the right, so
+it suffices to show $\sum_{i \le p} x_i^m \le \sum_{i \le p} y_i^m$. For
+$j \le p$, Weyl's theorem gives $\prod_{i \le j} y_i \ge \prod_{i \le j}
+x_i > 0$, so $y_1, \dots, y_p > 0$. Set $a_i = \ln x_i$ and
+$b_i = \ln y_i$ for $i \le p$. Both sequences are nonincreasing, and
+$s_j = \sum_{i \le j} (b_i - a_i) \ge 0$ for $j \le p$ (with $s_0 = 0$).
+
+Let $g(t) = e^{mt}$, which is increasing and convex. For $i \le p$, let
+$c_i$ be the slope of the chord of $g$ between $a_i$ and $b_i$, that is,
+$c_i = (g(b_i) - g(a_i)) / (b_i - a_i)$, or $c_i = g'(a_i)$ if
+$a_i = b_i$. Then $c_i \ge 0$ because $g$ is increasing. The slope of a
+chord of a convex function does not decrease when either endpoint moves to
+the right, and $a_i \ge a_{i+1}$, $b_i \ge b_{i+1}$; hence
+$c_1 \ge c_2 \ge \dots \ge c_p$. Summation by parts gives
+\[
+  \sum_{i=1}^{p} \bigl(y_i^m - x_i^m\bigr)
+  = \sum_{i=1}^{p} c_i (s_i - s_{i-1})
+  = \sum_{i=1}^{p-1} (c_i - c_{i+1})\, s_i + c_p s_p \ge 0 .
+  \qedhere
+\]}
+\end{proof}
+
+\begin{definition}
+For $X \in \R^{n \times n}$, let $\abs{X} = (X^{\top} X)^{1/2}$, the SPSD
+square root of the SPSD matrix $X^{\top} X$: if
+$X^{\top} X = Q D Q^{\top}$ with $Q$ orthogonal and $D$ diagonal, then
+$(X^{\top} X)^{1/2} = Q D^{1/2} Q^{\top}$.
+\end{definition}
+
+\added{With the full singular value decomposition
+$A = \hat{U} \hat{\Lambda} \hat{V}^{\top}$, we get
+$A^{\top} A = \hat{V} \hat{\Lambda}^2 \hat{V}^{\top}$, so
+$\abs{A} = \hat{V} \hat{\Lambda} \hat{V}^{\top}$.} In the same way, the
+polar decomposition $A = MP$ gives
+$A A^{\top} = M P P^{\top} M = M^2 = \hat{U} \hat{\Lambda}^2
+\hat{U}^{\top}$, and therefore
+$(A A^{\top})^{1/2} = \hat{U} \hat{\Lambda}
+\hat{U}^{\top}$. Thus $\lambda(\abs{A}) = \operatorname{sing}(A)$.
+
+\begin{corollary}\label{L10:cor:trace}
+For every $X \in \R^{n \times n}$ and every integer $m \ge 1$,
+\[
+  \Tr(X^m) \le \abs{\Tr(X^m)} \le \Tr(\abs{X}^m) .
+\]
+\end{corollary}
+
+\begin{proof}
+Let $\lambda_1, \dots, \lambda_n$ be the eigenvalues of $X$ and
+$\sigma_1, \dots, \sigma_n$ its singular values. By the Schur
+decomposition, $X^m$ is unitarily similar to an upper triangular matrix
+with diagonal $\lambda_1^m, \dots, \lambda_n^m$, and $\abs{X}^m$ has
+eigenvalues $\sigma_1^m, \dots, \sigma_n^m$. The trace $\Tr(X^m)$ is real,
+and by \cref{L10:cor:weyl} with $k = n$,
+\[
+  \abs{\Tr(X^m)} = \Bigl\lvert \sum_i \lambda_i^m \Bigr\rvert
+  \le \sum_i \abs{\lambda_i}^m \le \sum_i \sigma_i^m = \Tr(\abs{X}^m) .
+  \qedhere
+\]
+\end{proof}
+
+\subsection{Lie product formula}
+
+\begin{theorem}[Lie product formula]\label{L10:thm:lie}
+For all $A, B \in \C^{n \times n}$,
+\begin{equation}\label{L10:eq:lie}
+  e^{A+B} = \lim_{N \to \infty} \bigl(e^{A/N} e^{B/N}\bigr)^N .
+\end{equation}
+\end{theorem}
+
+To compare matrices we use norms.
+
+\begin{definition}
+A \emph{matrix norm} on $\C^{n \times n}$ is a function
+$\norm{\cdot} \colon \C^{n \times n} \to \R$ such that, for all $A, B$
+\added{and all $c \in \C$},
+\begin{enumerate}
+  \item $\norm{A} \ge 0$\added{, with equality only for $A = 0$},
+  \item \added{$\norm{cA} = \abs{c} \norm{A}$},
+  \item $\norm{A + B} \le \norm{A} + \norm{B}$,
+  \item $\norm{A \cdot B} \le \norm{A} \norm{B}$.
+\end{enumerate}
+\end{definition}
+
+The spectral norm $\norm{A} = \max_{x \ne 0} \norm{Ax}_2 / \norm{x}_2 =
+\sigma_1(A)$ is a matrix norm with $\norm{I} = 1$.
+
+\begin{claim}\label{L10:claim:telescope}
+Let $\norm{\cdot}$ be a matrix norm, let $X, Y \in \C^{n \times n}$, and
+let $M = \max(\norm{X}, \norm{Y})$. Then for every integer $N \ge 1$,
+\[
+  \norm{X^N - Y^N} \le N M^{N-1} \norm{X - Y} .
+\]
+\end{claim}
+
+\begin{proof}
+The difference telescopes:
+\begin{align*}
+  X^N - Y^N
+  &= (X^N - X^{N-1} Y) + (X^{N-1} Y - X^{N-2} Y^2) + \dots
+     + (X Y^{N-1} - Y^N)\\
+  &= X^{N-1} (X - Y) + X^{N-2} (X - Y) Y + \dots + (X - Y) Y^{N-1} .
+\end{align*}
+Each of the $N$ terms has norm at most $M^{N-1} \norm{X - Y}$, by the
+triangle inequality and submultiplicativity.
+\end{proof}
+
+\begin{lemma}\label{L10:lem:expnorm}
+For a matrix norm with \added{$\norm{I} = 1$} and every $A$,
+$\norm{e^{A}} \le e^{\norm{A}}$.
+\end{lemma}
+
+\begin{proof}
+By the triangle inequality, homogeneity and submultiplicativity,
+\begin{align*}
+  \norm{e^{A}}
+  &= \Bigl\lVert I + A + \frac{A^2}{2!} + \cdots \Bigr\rVert
+   \le \norm{I} + \norm{A} + \frac{\norm{A^2}}{2!} + \cdots\\
+  &\le 1 + \norm{A} + \frac{\norm{A}^2}{2!} + \cdots
+   = e^{\norm{A}} . \qedhere
+\end{align*}
+\end{proof}
+
+\begin{proof}[Proof of the Lie product formula]
+Throughout, $\norm{\cdot}$ is the spectral norm, and $O(N^{-2})$ denotes a
+matrix whose norm is at most $C N^{-2}$, for a constant $C$ that depends
+only on $A$ and $B$. We compare, as $N \to \infty$,
+\[
+  X_N = e^{(A+B)/N}
+  \qquad\text{and}\qquad
+  Y_N = e^{A/N} e^{B/N} .
+\]
+Since $(A+B)/N$ commutes with itself, $X_N^N = e^{A+B}$, so we must show
+that $X_N^N - Y_N^N \to 0$. For every matrix $Z$, the tail of the
+exponential series satisfies
+$\norm{e^{Z} - I - Z} \le \sum_{j \ge 2} \norm{Z}^j / j! \le \norm{Z}^2
+e^{\norm{Z}}$. By this Taylor expansion,
+\begin{align*}
+  X_N &= I + \frac{A+B}{N} + O(N^{-2}),\\
+  Y_N &= \Bigl[I + \frac{A}{N} + O(N^{-2})\Bigr]
+         \Bigl[I + \frac{B}{N} + O(N^{-2})\Bigr]
+       = I + \frac{A}{N} + \frac{B}{N} + O(N^{-2}) .
+\end{align*}
+Thus $X_N - Y_N = O(N^{-2})$. By \cref{L10:lem:expnorm},
+\begin{align*}
+  \norm{X_N} &\le e^{\norm{A+B}/N} \le e^{(\norm{A} + \norm{B})/N},\\
+  \norm{Y_N} &\le \norm{e^{A/N}} \cdot \norm{e^{B/N}}
+    \le e^{(\norm{A} + \norm{B})/N} .
+\end{align*}
+Therefore $M_N = \max(\norm{X_N}, \norm{Y_N})$ satisfies
+$M_N^{N-1} \le e^{(N-1)(\norm{A} + \norm{B})/N} \le
+e^{\norm{A} + \norm{B}}$. Finally, by
+\cref{L10:claim:telescope},
+\[
+  \norm{e^{A+B} - Y_N^N} = \norm{X_N^N - Y_N^N}
+  \le N e^{\norm{A} + \norm{B}}\, O(N^{-2}) = O(1/N) ,
+\]
+which tends to $0$.
+\end{proof}
+
+\subsection{Back to the proof of Golden--Thompson}
+
+Let $A, B$ be symmetric, let $N \ge 1$, and let
+\[
+  X = e^{A/2^N}, \qquad Y = e^{B/2^N} ,
+\]
+which are symmetric. We will show that
+\begin{equation}\label{L10:eq:unmix}
+  \Tr\bigl((XY)^{2^N}\bigr) \le \Tr\bigl(X^{2^N} \cdot Y^{2^N}\bigr) :
+\end{equation}
+the $X$'s and $Y$'s can be unmixed. This proves Golden--Thompson. Indeed,
+$X^{2^N} = e^{A}$ and $Y^{2^N} = e^{B}$, so the right side of
+\eqref{L10:eq:unmix} is $\Tr(e^{A} e^{B})$. By the Lie product formula
+\eqref{L10:eq:lie}, applied along $N' = 2^N$, the matrices $(XY)^{2^N}$
+converge to $e^{A+B}$, and the trace is continuous, so
+$\Tr(e^{A+B}) = \lim_{N \to \infty} \Tr\bigl((XY)^{2^N}\bigr)$.
+
+\begin{lemma}\label{L10:lem:unmix}
+For all symmetric $X, Y \in \R^{n \times n}$ and every integer $j \ge 1$,
+\[
+  \Tr\bigl((XY)^{2^j}\bigr) \le \Tr\bigl((X^2 Y^2)^{2^{j-1}}\bigr) .
+\]
+\end{lemma}
+
+\begin{proof}
+By \cref{L10:cor:trace}, the corollary to Weyl's theorem, applied to the
+real matrix $XY$,
+\[
+  \Tr\bigl((XY)^{2^j}\bigr)
+  \le \bigl\lvert \Tr\bigl[(XY)^{2^j}\bigr] \bigr\rvert
+  \le \Tr\bigl[\abs{XY}^{2^j}\bigr]
+  = \Tr\bigl[(YXXY)^{2^{j-1}}\bigr] ,
+\]
+where the last step uses $\abs{XY}^2 = (XY)^{\top} XY = Y X X Y$, since $X$
+and $Y$ are symmetric. Writing out the product and moving the first factor
+$Y$ to the end, which does not change the trace since
+$\Tr(UV) = \Tr(VU)$,
+\[
+  \Tr\bigl[Y X^2 Y \, Y X^2 Y \cdots Y X^2 Y\bigr]
+  = \Tr\bigl[X^2 Y^2 \, X^2 Y^2 \cdots X^2 Y^2\bigr]
+  = \Tr\bigl((X^2 Y^2)^{2^{j-1}}\bigr) . \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of \cref{L10:thm:gt}]
+Apply \cref{L10:lem:unmix} repeatedly, to the symmetric pairs
+$(X^{2^i}, Y^{2^i})$ with $j = N - i$, for $i = 0, 1, \dots, N - 1$:
+\begin{align*}
+  \Tr\bigl((XY)^{2^N}\bigr)
+  &\le \Tr\bigl((X^2 Y^2)^{2^{N-1}}\bigr)
+   \le \Tr\bigl((X^4 Y^4)^{2^{N-2}}\bigr)
+   \le \cdots
+   \le \Tr\bigl(X^{2^N} Y^{2^N}\bigr) .
+\end{align*}
+This is \eqref{L10:eq:unmix}, which proves the theorem as explained above.
+\end{proof}

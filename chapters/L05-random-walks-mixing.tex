@@ -1,0 +1,658 @@
+\section{Random Walks and Mixing Times}\label{ch:L05}
+\chaptersource{Lecture of January 24, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+A random walk on a weighted graph moves from its current vertex to a
+neighbor chosen with probability proportional to the weight of the
+connecting edge. This lecture writes one step of the walk as multiplication
+by the transition matrix $A D^{-1}$, exhibits a stationary distribution
+$\pi$, and asks when and how fast the walk converges to $\pi$. A change of
+variables makes the transition matrix symmetric, so that the spectral
+theorem applies: the error then shrinks by a factor $\lambda$ per step,
+where $\lambda$ is the largest absolute value of an eigenvalue other than
+the top one. Along the way we state the Perron--Frobenius theorem, whose
+symmetric version is proved in \cref{ch:L06}, compare the error in the
+$\ell_1$ and $\ell_2$ norms, prove the spectral theorem, and discuss the walk on a
+path.
+
+\subsection{Random walk as a matrix-vector product}
+
+Throughout this lecture, $G = (V, E, w)$ is an undirected graph with
+vertex set $V = \{v_1, \dots, v_n\}$ and positive edge weights. Its
+adjacency matrix $A$ has $A_{ij} = w_{ij}$ if $(i,j) \in E$ and
+$A_{ij} = 0$ otherwise, and $D = \diag(d_1, \dots, d_n)$ with
+$d_i = \sum_j w_{ij}$. We assume that every vertex has positive degree, so
+that $D$ is invertible.
+
+The \emph{random walk} on $G$ moves from $v_i$ to $v_j$ with probability
+$w_{ij}/d_i$. For $t \ge 0$, let $p_i^{(t)}$ be the probability that the
+walk is at $v_i$ at time $t$, and let $p^{(t)} = (p_1^{(t)}, \dots,
+p_n^{(t)})^{\top}$. The \emph{starting distribution} $p^{(0)}$ is any vector
+with $p^{(0)} \ge 0$ and $\sum_i p_i^{(0)} = 1$.
+
+\begin{claim}\label{L05:claim:step}
+For every $t \ge 0$, $p^{(t+1)} = A^{\top} D^{-1} p^{(t)}$.
+\end{claim}
+
+\begin{proof}
+Multiplying $A^{\top}$ on the right by $D^{-1}$ divides column $i$ of
+$A^{\top}$ by $d_i$:
+\[
+\underbrace{\begin{pmatrix}
+\vert & & \vert & & \vert\\
+w_1 & \cdots & w_i & \cdots & w_n\\
+\vert & & \vert & & \vert
+\end{pmatrix}}_{A^{\top}}
+\underbrace{\begin{pmatrix}
+d_1^{-1} & & 0\\
+& \ddots & \\
+0 & & d_n^{-1}
+\end{pmatrix}}_{D^{-1}},
+\qquad
+\text{column } i \text{ of the product} =
+\begin{pmatrix} w_{i1}/d_i\\ \vdots\\ w_{in}/d_i \end{pmatrix},
+\]
+where $w_i$ denotes column $i$ of $A^{\top}$. Hence
+\[
+\Pr[\text{step from } v_i \text{ to } v_j] = \frac{w_{ij}}{d_i}
+= (A^{\top} D^{-1})_{ji}.
+\]
+By the law of total probability,
+$p_j^{(t+1)} = \sum_i p_i^{(t)} \, w_{ij}/d_i
+= \sum_i (A^{\top} D^{-1})_{ji} \, p_i^{(t)}$ for every $j$.
+\end{proof}
+
+Column $i$ of $A^{\top} D^{-1}$ lists the probabilities of the steps out of
+$v_i$, so every column sum of $A^{\top} D^{-1}$ equals
+$\sum_j w_{ij}/d_i = 1$.
+
+\begin{definition}\label{L05:def:transition}
+The matrix $A^{\top} D^{-1}$ is the \emph{transition matrix} of the random
+walk on $G$.
+\end{definition}
+
+Since $G$ is undirected, $A = A^{\top}$, and we also write the transition
+matrix as $A D^{-1}$.
+
+\subsection{Stationary distributions and convergence}
+
+Two questions about the walk are natural. Both concern the distributions
+that a step of the walk leaves unchanged.
+
+\begin{definition}
+A vector $\bar{p} \in \R^n$ with $\bar{p} \ge 0$ and
+$\sum_i \bar{p}_i = 1$ is a \emph{stationary distribution} of the walk if
+$A D^{-1} \bar{p} = \bar{p}$.
+\end{definition}
+
+The two questions are:
+\begin{enumerate}
+\item whether a stationary distribution $\bar{p}$ exists, and
+\item whether $\lim_{k \to \infty} (A D^{-1})^k p^{(0)} = \bar{p}$ for every
+  starting distribution $p^{(0)}$.
+\end{enumerate}
+
+The answer to the first question is yes. Let $d = \sum_i d_i$ and
+\[
+\pi \coloneqq \begin{pmatrix} d_1/d\\ \vdots\\ d_n/d \end{pmatrix}
+    = \frac{1}{d}\, D \one .
+\]
+
+\begin{proposition}\label{L05:prop:stationary}
+The vector $\pi$ is a stationary distribution of the random walk on $G$.
+\end{proposition}
+
+\begin{proof}
+Clearly $\pi \ge 0$ and $\sum_i \pi_i = 1$. Since $(A \one)_i = \sum_j
+w_{ij} = d_i$,
+\[
+A^{\top} D^{-1} \pi = A^{\top} D^{-1} \Bigl(\frac{1}{d}\Bigr) D \one
+= \frac{1}{d} A^{\top} \one
+= \frac{1}{d} A \one
+= \frac{1}{d} \begin{pmatrix} d_1\\ \vdots\\ d_n \end{pmatrix} = \pi.
+\qedhere
+\]
+\end{proof}
+
+Thus the degree vector $\tilde{d} = (d_1, \dots, d_n)^{\top}$ is an
+eigenvector of $A D^{-1}$ with eigenvalue $1$.
+\added{The stationary distribution need not be unique: if $G$ consists of
+two disjoint edges, then $(\frac12, \frac12, 0, 0)^{\top}$ and
+$(0, 0, \frac12, \frac12)^{\top}$ are both stationary. If $G$ is connected,
+then $\pi$ is the only stationary distribution, because the eigenvalue $1$
+of $A D^{-1}$ is then simple (\cref{L05:lem:spectrum}; $A D^{-1}$ is
+similar to the matrix $\tilde{A}$ studied there).}
+In general, however, $\tilde{d}$ is
+not the only eigenvector of $A D^{-1}$ whose eigenvalue has absolute
+value~$1$, and this is what makes the second question delicate.
+
+\begin{example}\label{L05:ex:edge}
+Let $G$ be a single edge of weight $1$,
+\tikz[baseline=-0.6ex]{\fill (0,0) circle (1.6pt); \fill (0.7,0) circle (1.6pt);
+\draw (0,0) -- (0.7,0);}\,. Then $D = I$ and
+$A D^{-1} = A = \bigl(\begin{smallmatrix} 0 & 1\\ 1 & 0 \end{smallmatrix}\bigr)$,
+and
+\[
+\begin{pmatrix} 0 & 1\\ 1 & 0 \end{pmatrix}
+\begin{pmatrix} 1\\ -1 \end{pmatrix}
+= \begin{pmatrix} -1\\ 1 \end{pmatrix}
+= -\begin{pmatrix} 1\\ -1 \end{pmatrix},
+\]
+so $-1$ is an eigenvalue of $A D^{-1}$. This also answers the second
+question negatively in general: since
+\[
+\begin{pmatrix} 0 & 1\\ 1 & 0 \end{pmatrix}
+\begin{pmatrix} 1\\ 0 \end{pmatrix}
+= \begin{pmatrix} 0\\ 1 \end{pmatrix},
+\]
+the walk started at $p^{(0)} = (1, 0)^{\top}$ alternates between
+$(1, 0)^{\top}$ and $(0, 1)^{\top}$ and does not converge, although
+$\pi = (\tfrac12, \tfrac12)^{\top}$ is stationary.
+\end{example}
+
+The graph in this example is bipartite. For connected graphs that are not
+bipartite, the answer to the second question is yes.
+
+\begin{theorem}\label{L05:thm:converge}
+If $G$ is connected and not bipartite, then for every $p^{(0)} \in \R^n$
+with $p^{(0)} \ge 0$ and $\norm{p^{(0)}}_1 = 1$,
+\[
+\lim_{k \to \infty} (A D^{-1})^k p^{(0)} = \pi.
+\]
+\end{theorem}
+
+We prove \cref{L05:thm:converge} by answering a more general question: how
+fast the walk approaches $\pi$, or how fast it \emph{mixes}. The proof is
+completed after \cref{L05:lem:spectrum}, and \cref{L05:def:mixing} makes
+the speed of mixing precise.
+
+\subsection{Symmetrizing the walk}
+
+Our tool is the spectral theorem (\cref{L05:thm:spectral} below). The
+matrix $A$ is symmetric, but $A D^{-1}$ is not symmetric in general, so we
+change variables:
+\[
+\tilde{A} \coloneqq D^{-1/2} A D^{-1/2}, \qquad
+\tilde{p}^{(k)} \coloneqq D^{-1/2} p^{(k)}, \qquad
+\tilde{\pi} \coloneqq D^{-1/2} \pi .
+\]
+The matrix $\tilde{A}$ is symmetric, and
+$\tilde{A} = D^{-1/2} (A D^{-1}) D^{1/2}$.
+
+\begin{claim}\label{L05:claim:similar}
+Let $x \in \R^n$, $\lambda \in \R$ and $y = D^{-1/2} x$. Then
+$A D^{-1} x = \lambda x$ if and only if $\tilde{A} y = \lambda y$.
+\end{claim}
+
+\begin{proof}
+By the definition of $\tilde{A}$,
+\[
+\tilde{A} y = D^{-1/2} A D^{-1/2} D^{-1/2} x = D^{-1/2} A D^{-1} x .
+\]
+As $D^{-1/2}$ is invertible, $A D^{-1} x = \lambda x$ holds if and only if
+$D^{-1/2} A D^{-1} x = \lambda D^{-1/2} x$, that is, if and only if
+$\tilde{A} y = \lambda y$.
+\end{proof}
+
+Applied to $x = \pi$, the claim gives $\tilde{A} \tilde{\pi} = \tilde{\pi}$.
+Moreover $\tilde{p}^{(k+1)} = D^{-1/2} A D^{-1} p^{(k)} = \tilde{A}
+D^{-1/2} p^{(k)} = \tilde{A} \tilde{p}^{(k)}$, so
+$\tilde{p}^{(k)} = \tilde{A}^k \tilde{p}^{(0)}$.
+
+\begin{definition}[Error]\label{L05:def:error}
+For $k \ge 0$, the \emph{error} of the walk at time $k$ is
+$\varepsilon^{(k)} \coloneqq \pi - p^{(k)}$, and its \emph{scaled error} is
+\[
+\tilde{\varepsilon}^{(k)} \coloneqq D^{-1/2} \varepsilon^{(k)}
+  = \tilde{\pi} - \tilde{A}^k \tilde{p}^{(0)}
+  = \tilde{\pi} - \tilde{p}^{(k)}.
+\]
+\end{definition}
+
+We ask how fast $\tilde{\varepsilon}^{(k)}$ tends to $0$ as $k$ grows, and
+whether it does at all. The scaled error obeys a much simpler recurrence
+than $p^{(k)}$. Since $\tilde{A} \tilde{\pi} = \tilde{\pi}$,
+\[
+\tilde{A} \tilde{\varepsilon}^{(k)}
+  = \tilde{A} \tilde{\pi} - \tilde{A}^{k+1} \tilde{p}^{(0)}
+  = \tilde{\pi} - \tilde{A}^{k+1} \tilde{p}^{(0)}
+  = \tilde{\varepsilon}^{(k+1)},
+\]
+and therefore
+\begin{equation}\label{L05:eq:recurrence}
+\tilde{\varepsilon}^{(k)} = \tilde{A}^{k} \tilde{\varepsilon}^{(0)}
+\qquad \text{for every } k \ge 0.
+\end{equation}
+
+\begin{claim}\label{L05:claim:perp}
+For every starting distribution $p^{(0)}$, the vector
+$\tilde{\varepsilon}^{(0)}$ is orthogonal to $\tilde{\pi}$, that is,
+$(\tilde{\pi} - \tilde{p}^{(0)})^{\top} \tilde{\pi} = 0$.
+\end{claim}
+
+\begin{proof}
+We show that $\tilde{\pi}^{\top} \tilde{\pi} = \tilde{p}^{(0)\top}
+\tilde{\pi}$. First,
+\[
+\tilde{\pi} = D^{-1/2} \pi =
+\begin{pmatrix}
+\frac{1}{\sqrt{d_1}} & & \\
+& \ddots & \\
+& & \frac{1}{\sqrt{d_n}}
+\end{pmatrix}
+\begin{pmatrix} d_1/d\\ \vdots\\ d_n/d \end{pmatrix}
+= \begin{pmatrix} \sqrt{d_1}/d\\ \vdots\\ \sqrt{d_n}/d \end{pmatrix},
+\qquad\text{so}\qquad
+\tilde{\pi}^{\top} \tilde{\pi} = \sum_i \frac{d_i}{d^2} = \frac{1}{d}.
+\]
+On the other hand, writing $p_i = p_i^{(0)}$ and using $\sum_i p_i = 1$,
+\[
+\tilde{\pi}^{\top} \tilde{p}^{(0)}
+= \Bigl(\frac{\sqrt{d_1}}{d}, \dots, \frac{\sqrt{d_n}}{d}\Bigr)
+  \begin{pmatrix} p_1/\sqrt{d_1}\\ \vdots\\ p_n/\sqrt{d_n} \end{pmatrix}
+= \sum_i \frac{p_i}{d} = \frac{1}{d}. \qedhere
+\]
+\end{proof}
+
+\subsection{Spectral theorem}
+
+\begin{theorem}[Spectral theorem]\label{L05:thm:spectral}
+Let $A \in \R^{n \times n}$ be symmetric. Then:
+\begin{enumerate}
+\item Every eigenvalue of $A$ is real: if $Ax = \lambda x$ for some nonzero
+  $x \in \C^n$, then $\lambda \in \R$.
+\item If $Ax = \lambda x$ and $Ay = \mu y$ with $\lambda \ne \mu$, then
+  $x^{\top} y = 0$, that is, $x \perp y$.
+\item There is an orthonormal basis $y_1, \dots, y_n$ of $\R^n$ consisting
+  of eigenvectors of $A$, say $A y_i = \lambda_i y_i$, and then
+  \[
+  A = \begin{pmatrix} \vert & & \vert\\ y_1 & \cdots & y_n\\ \vert & & \vert
+      \end{pmatrix}
+      \begin{pmatrix} \lambda_1 & & 0\\ & \ddots & \\ 0 & & \lambda_n
+      \end{pmatrix}
+      \begin{pmatrix} - & y_1^{\top} & -\\ & \vdots & \\ - & y_n^{\top} & -
+      \end{pmatrix}.
+  \]
+\item $A = \sum_{i=1}^{n} \lambda_i y_i y_i^{\top}$.
+\end{enumerate}
+\end{theorem}
+
+We prove the spectral theorem near the end of this lecture.
+
+\subsection{Perron--Frobenius theorem}
+
+In this subsection, $A$ is any $n \times n$ matrix with nonnegative
+entries, not necessarily symmetric. Its graph $G(A)$ is the directed graph
+on $\{1, \dots, n\}$ with an edge from $i$ to $j$ whenever $A_{ij} > 0$.
+
+\begin{definition}[Spectral radius]
+Let $A$ be a square matrix and $\lambda(A)$ its set of complex eigenvalues.
+The \emph{spectral radius} of $A$ is
+$\rho(A) \coloneqq \max_{\lambda \in \lambda(A)} \abs{\lambda}$, where
+$\abs{z} = \sqrt{z^{*} z} = \sqrt{a^2 + b^2}$ is the modulus of
+$z = a + ib \in \C$.
+\end{definition}
+
+\begin{example}\label{L05:ex:cycle}
+Let $A$ be the adjacency matrix of the directed triangle:
+\begin{center}
+\begin{tikzpicture}[baseline=(c.base), >=Stealth,
+    every node/.style={inner sep=1.5pt}]
+  \node (v1) at (90:0.9) {$v_1$};
+  \node (v2) at (-30:0.9) {$v_2$};
+  \node (v3) at (210:0.9) {$v_3$};
+  \coordinate (c) at (0,0);
+  \draw[->] (v1) -- (v2);
+  \draw[->] (v2) -- (v3);
+  \draw[->] (v3) -- (v1);
+\end{tikzpicture}
+\qquad\qquad
+$A = \begin{pmatrix} 0 & 1 & 0\\ 0 & 0 & 1\\ 1 & 0 & 0 \end{pmatrix}$.
+\end{center}
+Let $\omega = e^{2\pi i/3}$, a primitive third root of unity. Since
+$\omega^3 = 1$,
+\[
+\begin{pmatrix} 0 & 1 & 0\\ 0 & 0 & 1\\ 1 & 0 & 0 \end{pmatrix}
+\begin{pmatrix} 1\\ \omega\\ \omega^2 \end{pmatrix}
+= \begin{pmatrix} \omega\\ \omega^2\\ 1 \end{pmatrix}
+= \omega \begin{pmatrix} 1\\ \omega\\ \omega^2 \end{pmatrix},
+\]
+so $\omega$ is an eigenvalue of $A$. The same computation with $\omega$
+replaced by $\omega^2$ or by $1$ shows that $\lambda(A) = \{1, \omega,
+\omega^2\}$. Thus $\rho(A) = 1$, and all three eigenvalues have absolute
+value $\rho(A)$; the only cycle of $G(A)$ has length $3$.
+\end{example}
+
+\begin{theorem}[Perron--Frobenius]\label{L05:thm:pf}
+Let \added{$n \ge 2$, and let} $A$ be an $n \times n$ matrix with
+nonnegative entries whose graph $G(A)$ is strongly connected. Then:
+\begin{enumerate}
+\item $\rho(A)$ is a \emph{simple} eigenvalue of $A$, and every real
+  eigenvector $x$ of $\rho(A)$ satisfies $\sign(x_i) = \sign(x_j) \ne 0$
+  for all $i, j$.
+\item If $\theta \in \lambda(A)$ and $\abs{\theta} = \rho(A)$, then
+  $\theta / \rho(A)$ is a \added{primitive} $m$th root of unity for some
+  integer $m \ge 1$, and every cycle in $G(A)$ has length a multiple of $m$.
+\item Let $x$ be an eigenvector of $\rho(A)$ with positive entries, which
+  exists by part~1. Then every nonnegative eigenvector of $A$ is a positive
+  multiple of $x$.
+\end{enumerate}
+\end{theorem}
+
+We state this theorem without proof; see, for example,
+\cite[Chapter~8]{horn2012matrix}. \Cref{ch:L06} proves a symmetric
+version, which is all this lecture uses.
+
+\subsection{Back to the symmetric case}
+
+From now on we assume that $G$ is connected. Let
+$\lambda_1 \le \lambda_2 \le \dots \le \lambda_n$ be the eigenvalues of the
+symmetric matrix $\tilde{A}$, listed with multiplicity.
+
+\begin{lemma}\label{L05:lem:spectrum}
+Let $G$ be connected. Then $\lambda_n = 1$, with unit eigenvector
+\[
+y_n = \sqrt{d}\, \tilde{\pi}
+    = \Bigl(\sqrt{d_1/d}, \dots, \sqrt{d_n/d}\Bigr)^{\top};
+\]
+moreover \added{$\lambda_{n-1} < 1$}, and $-1 \le \lambda_1$, with
+$-1 < \lambda_1$ if $G$ is not bipartite.
+\end{lemma}
+
+\added{\begin{proof}
+The matrix $\tilde{A}$ is symmetric with nonnegative entries, and
+$\tilde{A}_{ij} > 0$ exactly when $w_{ij} > 0$. So $\tilde{A}$ is the
+adjacency matrix of the connected graph $G$ with the weights
+$w_{ij}/\sqrt{d_i d_j}$, and the symmetric Perron--Frobenius theorem of
+\cref{ch:L06} applies to it. We have $\tilde{A} \tilde{\pi} = \tilde{\pi}$,
+and $\tilde{\pi}^{\top} \tilde{\pi} = 1/d$ by the proof of
+\cref{L05:claim:perp}, so $y_n$ is a unit eigenvector of $\tilde{A}$ with
+eigenvalue $1$, and all its entries are positive. By part a) of the
+symmetric Perron--Frobenius theorem, the largest eigenvalue $\mu$ of
+$\tilde{A}$ has an eigenvector $x$ with positive entries. If $\mu \ne 1$,
+then $x^{\top} y_n = 0$ by \cref{L05:thm:spectral}(2), which is impossible
+because $x$ and $y_n$ have positive entries. Hence $\lambda_n = \mu = 1$.
+Part c) of that theorem gives $\lambda_{n-1} < \lambda_n = 1$, part b)
+gives $\lambda_1 \ge -\lambda_n = -1$, and part d) gives $\lambda_1 = -1$
+only if $G$ is bipartite.
+\end{proof}}
+
+Let $y_1, \dots, y_n$ be an orthonormal basis of eigenvectors of
+$\tilde{A}$ with $\tilde{A} y_i = \lambda_i y_i$ and $y_n$ as in
+\cref{L05:lem:spectrum} (\cref{L05:thm:spectral}(3)). By
+\cref{L05:claim:perp}, $\tilde{\varepsilon}^{(0)} \perp y_n$, so its
+expansion in this basis has no $y_n$ term:
+\[
+\tilde{\varepsilon}^{(0)} = \alpha_1 y_1 + \dots + \alpha_{n-1} y_{n-1},
+\qquad \alpha_i = y_i^{\top} \tilde{\varepsilon}^{(0)} .
+\]
+By \eqref{L05:eq:recurrence},
+\begin{align*}
+\tilde{\varepsilon}^{(1)} = \tilde{A} \tilde{\varepsilon}^{(0)}
+  &= \lambda_1 \alpha_1 y_1 + \dots + \lambda_{n-1} \alpha_{n-1} y_{n-1},\\
+\tilde{\varepsilon}^{(k)} = \tilde{A}^k \tilde{\varepsilon}^{(0)}
+  &= \lambda_1^k \alpha_1 y_1 + \dots + \lambda_{n-1}^k \alpha_{n-1} y_{n-1}.
+\end{align*}
+We show that the speed of mixing is governed by
+\[
+\lambda \coloneqq \max\{\abs{\lambda_1}, \abs{\lambda_{n-1}}\}
+  = \max_{i < n} \abs{\lambda_i} .
+\]
+By \cref{L05:lem:spectrum}, $\lambda < 1$ whenever $G$ is connected and not
+bipartite.
+
+The error can be measured in several norms, for example $\norm{\cdot}_1$,
+$\norm{\cdot}_2$ or $\norm{\cdot}_\infty$. We first bound
+$\norm{\tilde{\varepsilon}^{(k)}}_2$, where the orthonormality of the
+$y_i$ applies directly: it gives
+$\norm{\tilde{\varepsilon}^{(0)}}_2^2 = \sum_{i<n} \alpha_i^2$ and
+\begin{align*}
+\norm{\tilde{\varepsilon}^{(k)}}_2
+  = \sqrt{\textstyle\sum_{i<n} \lambda_i^{2k} \alpha_i^2}
+  \le \sqrt{\textstyle\sum_{i<n} \lambda^{2k} \alpha_i^2}
+  = \lambda^k \sqrt{\textstyle\sum_{i<n} \alpha_i^2}.
+\end{align*}
+Hence
+\begin{equation}\label{L05:eq:decay}
+\norm{\tilde{\varepsilon}^{(k)}}_2 \le \lambda^k
+  \norm{\tilde{\varepsilon}^{(0)}}_2
+\qquad \text{for every } k \ge 0.
+\end{equation}
+If $G$ is not bipartite, then $\lambda < 1$, so we can pick $k$ with
+$\lambda^k \le \frac12$. Then
+$\norm{\tilde{\varepsilon}^{(jk)}}_2 \le \lambda^{jk}
+\norm{\tilde{\varepsilon}^{(0)}}_2 \le 2^{-j}
+\norm{\tilde{\varepsilon}^{(0)}}_2$ for every $j \ge 0$: every $k$ steps,
+the scaled error at least halves.
+
+\begin{proof}[Proof of \cref{L05:thm:converge}]
+Let $G$ be connected and not bipartite. By \cref{L05:lem:spectrum},
+$\lambda < 1$, so $\tilde{\varepsilon}^{(k)} \to 0$ by
+\eqref{L05:eq:decay}. Hence
+\[
+(A D^{-1})^k p^{(0)} = p^{(k)} = D^{1/2} \tilde{p}^{(k)}
+  = D^{1/2} \bigl(\tilde{\pi} - \tilde{\varepsilon}^{(k)}\bigr)
+  = \pi - D^{1/2} \tilde{\varepsilon}^{(k)} \longrightarrow \pi
+  \qquad (k \to \infty). \qedhere
+\]
+\end{proof}
+
+\begin{definition}[Mixing rate]\label{L05:def:mixing}
+Let $\norm{\cdot}$ be a norm on $\R^n$. The \emph{mixing rate} of the walk
+on $G$ in $\norm{\cdot}$ is the smallest integer $k \ge 1$ such that
+$2\norm{\varepsilon^{(k)}} \le \norm{\varepsilon^{(0)}}$ \added{for every
+starting distribution $p^{(0)}$}. We write $k_1$ and $k_2$ for the mixing
+rates in $\norm{\cdot}_1$ and $\norm{\cdot}_2$.
+\end{definition}
+
+\added{\begin{remark}\label{L05:rem:scaled}
+The bound \eqref{L05:eq:decay} concerns the scaled error. Since
+$\varepsilon^{(k)} = D^{1/2} \tilde{\varepsilon}^{(k)}$, we have
+$\sqrt{\min_i d_i}\, \norm{\tilde{\varepsilon}^{(k)}}_2 \le
+\norm{\varepsilon^{(k)}}_2 \le \sqrt{\max_i d_i}\,
+\norm{\tilde{\varepsilon}^{(k)}}_2$, and therefore
+\[
+\norm{\varepsilon^{(k)}}_2 \le \sqrt{\frac{\max_i d_i}{\min_i d_i}}\;
+  \lambda^k \norm{\varepsilon^{(0)}}_2 .
+\]
+In particular, the mixing rate $k_2$ is at most
+the smallest $k$ with $\sqrt{\max_i d_i / \min_i d_i}\, \lambda^k \le
+\frac12$.
+
+For the scaled error the bound \eqref{L05:eq:decay} is attained. Since
+$\pi > 0$, the vectors $\pi - p^{(0)}$, for $p^{(0)}$ a starting
+distribution, include every sufficiently small vector with coordinate
+sum~$0$, so $\tilde{\varepsilon}^{(0)} = D^{-1/2}(\pi - p^{(0)})$ can be a
+small multiple of any vector orthogonal to $y_n$, in particular of an
+eigenvector $y_i$ with $i < n$ and $\abs{\lambda_i} = \lambda$; then
+$\norm{\tilde{\varepsilon}^{(k)}}_2 = \lambda^k
+\norm{\tilde{\varepsilon}^{(0)}}_2$. Hence the mixing rate defined by the
+scaled error $\tilde{\varepsilon}$ in $\norm{\cdot}_2$ is exactly the
+smallest $k$ with $\lambda^k \le \frac12$.
+\end{remark}}
+
+\subsection{\texorpdfstring{$\ell_1$}{l1} norm and Cauchy--Schwarz}
+
+\begin{fact}[Cauchy--Schwarz]
+For $a, b \in \R^n$,
+\[
+(a^{\top} b)^2 \le (a^{\top} a)(b^{\top} b).
+\]
+\end{fact}
+
+For $a = (a_1, \dots, a_n)^{\top}$, let
+$\abs{a} = (\abs{a_1}, \dots, \abs{a_n})^{\top}$.
+For example, take $b = \one$ and $a \in \R^n$ arbitrary. Applying
+Cauchy--Schwarz to $\abs{a}$ and $b$ gives
+\[
+\norm{a}_1^2 = (\abs{a}^{\top} b)^2 \le \abs{a}^{\top} \abs{a} \cdot n
+  = a^{\top} a \cdot n ,
+\]
+and therefore
+\begin{equation}\label{L05:eq:l1l2}
+\norm{a}_1 \le \sqrt{n}\, \norm{a}_2 .
+\end{equation}
+
+\begin{claim}\label{L05:claim:l1mixing}
+Let $G$ be connected and not bipartite. Then the mixing rate in $\ell_1$ is
+$O(\log n)$ times the mixing rate in $\ell_2$: $k_1 = O(k_2 \log n)$.
+\added{More precisely, $k_1 \le (\ceil{\log_2 n} + 1)\, k_2$.}
+\end{claim}
+
+Better estimates for the $\ell_1$ error are harder to obtain.
+
+\begin{proof}
+We also need $\norm{a}_2 \le \norm{a}_1$\added{, which holds because
+$\norm{a}_1^2 = \sum_{i,j} \abs{a_i} \abs{a_j} \ge \sum_i a_i^2$}: the $\ell_1$
+unit ball (the diamond) lies inside the $\ell_2$ unit ball (the circle).
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+  \draw (0,0) circle (1);
+  \draw (1,0) -- (0,1) -- (-1,0) -- (0,-1) -- cycle;
+  \draw[<-] (45:1.05) to[out=30,in=180] (1.7,0.9) node[right] {$\ell_2$};
+  \draw[<-] (-0.45,-0.55) to[out=-20,in=180] (1.7,-0.9) node[right] {$\ell_1$};
+\end{tikzpicture}
+\end{center}
+\added{By \cref{L05:rem:scaled}, $k = k_2$ is finite. The walk started at
+$p^{(0)}$ is, from time $jk$ on, the walk started at the distribution
+$p^{(jk)}$, so \cref{L05:def:mixing} gives $\norm{\varepsilon^{((j+1)k)}}_2
+\le \frac12 \norm{\varepsilon^{(jk)}}_2$ for every $j \ge 0$: the $\ell_2$
+error at least halves every $k$ steps. Let $m = \ceil{\log_2 n} + 1$, so
+that $2^{-m} \le 1/(2n)$. Using \eqref{L05:eq:l1l2} for the first step,}
+\begin{align*}
+\norm{\varepsilon^{(\added{mk})}}_1
+  &\le \sqrt{n}\, \norm{\varepsilon^{(\added{mk})}}_2
+   \le \added{2^{-m}} \sqrt{n}\, \norm{\varepsilon^{(0)}}_2
+   \le \added{\frac{1}{2\sqrt{n}}} \norm{\varepsilon^{(0)}}_2
+   \le \frac12 \norm{\varepsilon^{(0)}}_1 .
+\end{align*}
+\added{This holds for every starting distribution, so $k_1 \le mk_2$. Finally,
+$m \le 2 \ceil{\log_2 n}$ for $n \ge 2$, so $k_1 = O(k_2 \log n)$.}
+\end{proof}
+
+\subsection{Proof of the spectral theorem}
+
+We prove \cref{L05:thm:spectral}. \added{For part~(1), let $Ax = \lambda x$
+with $x \in \C^n$ nonzero, and let $x^{*}$ be the conjugate transpose of
+$x$. Then $x^{*} A x = \lambda\, x^{*} x$. The number $x^{*} A x$ is real,
+because $A$ is real and symmetric and so its complex conjugate is
+$(x^{*} A x)^{*} = x^{*} A^{\top} x = x^{*} A x$. Since also
+$x^{*} x = \sum_i \abs{x_i}^2 > 0$, the eigenvalue $\lambda$ is real.
+For part~(2),
+$\lambda\, x^{\top} y = (Ax)^{\top} y = x^{\top} A y = \mu\, x^{\top} y$, so
+$(\lambda - \mu)\, x^{\top} y = 0$ and $x^{\top} y = 0$.} Part~(4) follows
+from part~(3) by expanding the product of the three matrices.
+
+It remains to prove part~(3), in the following equivalent form: there exist
+an orthogonal matrix $Q$ and a diagonal matrix $\Lambda$ such that
+$A = Q \Lambda Q^{\top}$. (The columns of $Q$ are then the orthonormal
+eigenvectors, and the diagonal of $\Lambda$ holds the eigenvalues.)
+
+\begin{proof}
+We use induction on $n$. When $n = 1$, the matrix $A$ is diagonal, and $Q = (1)$, $\Lambda = A$
+work. Assume that
+it holds for $n = m$, that is, for every $m \times m$ real symmetric matrix
+there exist an orthogonal matrix $Q$ and a diagonal matrix $\Lambda$ with
+the required property. Let $A$ be an $(m+1) \times (m+1)$ real symmetric
+matrix. By part~(1), $A$ has a real eigenvalue $\lambda$. Since
+$A - \lambda I$ is a real singular matrix, $\lambda$ has an eigenvector
+$\alpha$ with real entries, which we normalize so that $\norm{\alpha}_2 =
+1$. By the Gram--Schmidt process, $\alpha$ extends to an
+\emph{orthonormal} basis $q_1, \dots, q_{m+1}$ of $\R^{m+1}$ with
+$q_1 = \alpha$. Let $P \coloneqq (q_1\, q_2 \cdots q_{m+1})$ and
+$C \coloneqq P^{\top} A P = (c_{ij})_{(m+1) \times (m+1)}$.
+
+We claim that $c_{11} = \lambda$ and $c_{i1} = 0$ for $i \ne 1$. Indeed,
+$P$ is orthogonal, so $AP = PC$, that is,
+$A(q_1\, q_2 \cdots q_{m+1}) = (q_1\, q_2 \cdots q_{m+1})\, C$. Comparing
+first columns gives $A q_1 = \sum_{i=1}^{m+1} c_{i1} q_i$. But $q_1 =
+\alpha$ is an eigenvector, so $\lambda q_1 = \sum_{i=1}^{m+1} c_{i1} q_i$.
+Since $q_1, \dots, q_{m+1}$ are linearly independent, $c_{11} = \lambda$
+and $c_{i1} = 0$ for $i \ne 1$. So $C$ has the block form
+$\bigl(\begin{smallmatrix} \lambda & \star\\ 0 & A' \end{smallmatrix}\bigr)$,
+where $A'$ is the lower right $m \times m$ block. The matrix $C$ is
+symmetric, because $C^{\top} = P^{\top} A^{\top} P = P^{\top} A P = C$, so
+$\star = 0$, and
+$C = \bigl(\begin{smallmatrix} \lambda & 0\\ 0 & A' \end{smallmatrix}\bigr)$
+with $A'$ a symmetric $m \times m$ matrix. By the induction hypothesis,
+there exist an orthogonal matrix $Q$ and a diagonal matrix $\Lambda$ such
+that $A' = Q \Lambda Q^{\top}$. Therefore
+\[
+C = \begin{pmatrix} \lambda & 0\\ 0 & A' \end{pmatrix}
+  = \begin{pmatrix} \lambda & 0\\ 0 & Q \Lambda Q^{\top} \end{pmatrix}
+  = \begin{pmatrix} 1 & 0\\ 0 & Q \end{pmatrix}
+    \begin{pmatrix} \lambda & 0\\ 0 & \Lambda \end{pmatrix}
+    \begin{pmatrix} 1 & 0\\ 0 & Q \end{pmatrix}^{\top},
+\]
+and hence
+\[
+A = P C P^{\top}
+  = P \begin{pmatrix} 1 & 0\\ 0 & Q \end{pmatrix}
+    \begin{pmatrix} \lambda & 0\\ 0 & \Lambda \end{pmatrix}
+    \Bigl(P \begin{pmatrix} 1 & 0\\ 0 & Q \end{pmatrix}\Bigr)^{\top}.
+\]
+The matrix $P \bigl(\begin{smallmatrix} 1 & 0\\ 0 & Q \end{smallmatrix}\bigr)$
+is a product of orthogonal matrices, hence orthogonal, which completes the
+induction.
+\end{proof}
+
+\subsection{Random walks on the path graph}
+
+Let $P_n$ be the path $v_1 v_2 \cdots v_n$ with unit weights and
+$n \ge 2$. \added{The path is bipartite, so by part d) of the symmetric
+Perron--Frobenius theorem (\cref{ch:L06}), $\lambda_1 = -1$ for the walk
+above, hence $\lambda = 1$; already for $n = 2$, \cref{L05:ex:edge} shows a
+walk on $P_n$ that does not converge. We therefore consider the lazy random
+walk on $P_n$, which at each step stays where it is with probability
+$\frac12$ and otherwise moves as before. Its transition matrix is
+$\frac12 (I + A D^{-1})$, and $\pi$ is still stationary. The analysis above
+applies with $\tilde{A}$ replaced by
+$D^{-1/2} \cdot \frac12 (I + A D^{-1}) \cdot D^{1/2} = \frac12 (I +
+\tilde{A})$, whose eigenvalues $\frac12 (1 + \lambda_i)$ all lie in
+$[0, 1]$. So the factor $\lambda$ in \eqref{L05:eq:decay} becomes
+$\lambda_{\mathrm{lazy}} \coloneqq \frac12 (1 + \lambda_{n-1})$.}
+
+We show that $\lambda_{\mathrm{lazy}} = \lambda(P_n)$ is
+$1 - \Theta(1/n^2)$.
+
+\added{\begin{proposition}\label{L05:prop:path}
+For the lazy random walk on $P_n$ with $n \ge 2$,
+\[
+\lambda_{\mathrm{lazy}} = \cos^2\Bigl(\frac{\pi}{2(n-1)}\Bigr),
+\qquad\text{so}\qquad
+1 - \frac{\pi^2}{4(n-1)^2} \le \lambda_{\mathrm{lazy}}
+  \le 1 - \frac{1}{(n-1)^2} .
+\]
+\end{proposition}}
+
+\added{\begin{proof}
+The matrix $\tilde{A}$ has the same eigenvalues as
+$D^{-1} A = D^{-1/2} \tilde{A} D^{1/2}$. For $k = 0, 1, \dots, n-1$, let
+$\theta = \pi k/(n-1)$ and $f(j) = \cos(\theta (j-1))$ for $1 \le j \le n$.
+For $1 < j < n$, the identity $\cos(a - \theta) + \cos(a + \theta) =
+2 \cos a \cos \theta$ gives
+$(D^{-1} A f)(j) = \frac12 \bigl(f(j-1) + f(j+1)\bigr) = \cos\theta\,
+f(j)$. At the ends, $(D^{-1} A f)(1) = f(2) = \cos\theta\, f(1)$ and
+$(D^{-1} A f)(n) = f(n-1) = \cos(\pi k - \theta) = \cos(\pi k)\cos\theta =
+\cos\theta\, f(n)$. So the $n$ distinct numbers $\cos(\pi k/(n-1))$ are
+the eigenvalues of $\tilde{A}$, and $\lambda_{n-1} = \cos(\pi/(n-1))$.
+Hence $\lambda_{\mathrm{lazy}} = \frac12 (1 + \cos(\pi/(n-1))) = \cos^2 x$
+with $x = \pi/(2(n-1)) \in (0, \pi/2]$. Finally,
+$1 - \lambda_{\mathrm{lazy}} = \sin^2 x$, and $2x/\pi \le \sin x \le x$
+on $[0, \pi/2]$.
+\end{proof}}
+
+Thus $\lambda_{\mathrm{lazy}} \le 1 - 1/n^2$, and
+$\bigl(1 - \frac{1}{n^2}\bigr)^{n^2} \le \frac{1}{e} < \frac12$ because
+$1 - x \le e^{-x}$. By \eqref{L05:eq:decay}, the scaled error of the lazy
+walk on $P_n$ at least halves every $n^2$ steps. In this sense the mixing
+rate of the lazy walk on $P_n$ is $O(n^2)$.
+\added{Conversely, let $n \ge 4$ and $s = \pi^2/(4(n-1)^2)$, so that
+$s \le \frac12$. On $[0, \frac12]$ we have $1 - s \ge 4^{-s}$ (the left
+side is linear, the right side is convex, and they agree at $0$ and
+$\frac12$), so \cref{L05:prop:path} gives
+$\lambda_{\mathrm{lazy}}^k \ge (1 - s)^k \ge 4^{-sk} > \frac12$ for every
+$k < 2(n-1)^2/\pi^2$. By \cref{L05:rem:scaled}, for every such $k$ some
+start has a scaled error that has not halved after $k$ steps. So the mixing
+rate of the lazy walk on $P_n$, measured by the scaled error, is
+$\Theta(n^2)$.}

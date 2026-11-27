@@ -1,0 +1,290 @@
+\section{Matrix Chernoff Bounds (Ahlswede--Winter, Tropp)}\label{ch:L11}
+\chaptersource{Lecture of February 10, 2020. No Spring 2020 notes are available for
+this lecture, so it is based on Gary L.~Miller's Spring 2021
+handwritten notes. The lecture as given in Spring 2020 may have differed.}
+
+A Chernoff bound says that a sum of independent bounded random variables is
+exponentially unlikely to be much larger than its mean. This lecture first
+proves such a bound for sums of independent $0$-$1$ random variables, using
+the Laplace transform and Markov's inequality. It then states Tropp's
+matrix Chernoff bound, which gives the same kind of control over the
+extreme eigenvalues of a sum of independent random positive semidefinite
+matrices, and shows that it implies the Ahlswede--Winter theorem of
+\cref{ch:L08}. Two examples prepare the use of these bounds for sampling:
+one with diagonal matrices and one with the edge Laplacians of a graph.
+
+\subsection{Chernoff bounds and matrix Chernoff bounds}
+
+We start with a simple Chernoff bound.
+
+\begin{theorem}[Simple Chernoff bound]\label{L11:thm:simplecb}
+Let $X_1, \dots, X_n$ be independent and identically distributed $0$-$1$
+random variables with $\E[X_i] = p$, \added{where $0 < p \le 1$}, and let
+$X = \sum_i X_i$, so that $\E[X] = \mu = p n$. Then for every $\beta \ge 1$,
+\[
+  \Pr\bigl[X \ge (1 + \beta) \mu\bigr] < e^{-\beta \mu / 3} .
+\]
+\end{theorem}
+
+The proof combines the Laplace transform of $X$, that is, its moment
+generating function $t \mapsto \E[e^{tX}]$, with Markov's inequality.
+
+\begin{fact}[Markov's inequality]
+If $X$ is a nonnegative random variable and $a > 0$, then
+\[
+  \Pr[X \ge a] \le \frac{\E[X]}{a} .
+\]
+\end{fact}
+
+\begin{proof}[Proof of \cref{L11:thm:simplecb}]
+Let $t > 0$ and $m > 0$. Then
+\begin{align*}
+  \Pr[X \ge m] &= \Pr\bigl[e^{tX} \ge e^{tm}\bigr]
+     && \text{($e^{x}$ is strictly increasing)}\\
+  &\le e^{-tm} \E\bigl[e^{tX}\bigr] && \text{(Markov)}\\
+  &= e^{-tm} \E\Bigl[\prod_{i} e^{t X_i}\Bigr]
+     && (X = X_1 + \dots + X_n)\\
+  &= e^{-tm} \prod_{i} \E\bigl[e^{t X_i}\bigr]
+     && \text{(independence of the $X_i$)}\\
+  &= e^{-tm} \bigl(e^{t} p + 1 - p\bigr)^n
+     && (\Pr[X_i = 1] = p) .
+\end{align*}
+Thus
+\begin{equation}\label{L11:eq:laplace}
+  \Pr[X \ge m] \le e^{-tm} \bigl(e^{t} p + 1 - p\bigr)^n
+  \qquad\text{for all } t, m > 0.
+\end{equation}
+
+Now set $m = (1 + \beta) p n$ and choose $t$ to make the right side small.
+\added{Since $1 + y \le e^{y}$ for all real $y$, with strict inequality for
+$y \ne 0$, we have $e^{t} p + 1 - p < e^{p(e^{t} - 1)}$ for $t > 0$. With
+$t = \ln(1 + \beta)$, the right side of \eqref{L11:eq:laplace} is
+therefore less than}
+\[
+  \added{e^{-(1+\beta) \ln(1+\beta)\, pn} \, e^{\beta p n}}
+  = \biggl(\frac{e^{\beta}}{(1 + \beta)^{1 + \beta}}\biggr)^{pn} .
+\]
+Thus
+\begin{equation}\label{L11:eq:cb}
+  \Pr\bigl[X \ge (1 + \beta) \mu\bigr]
+  < \biggl(\frac{e^{\beta}}{(1 + \beta)^{1 + \beta}}\biggr)^{\mu} .
+\end{equation}
+
+To get a weaker but simpler bound, we bound $\ln(1 + x)$ from below. The
+Taylor series of $f(x) = \ln(1 + x)$ at $0$ comes from
+\[
+  \begin{array}{ll}
+    f(x) & f(0) = 0\\[2pt]
+    f'(x) = \dfrac{1}{1+x} & f'(0) = 1\\[8pt]
+    f''(x) = -\dfrac{1}{(1+x)^2} & f''(0) = -1\\[8pt]
+    f'''(x) = \dfrac{2}{(1+x)^3} & f'''(0) = 2 ,
+  \end{array}
+\]
+so that
+\[
+  \ln(1 + x) = x - \frac{x^2}{2} + \frac{x^3}{3} - \cdots
+\]
+for $\abs{x} < 1$. Truncating after the second term gives
+$\ln(1 + x) > x - x^2/2$ for $x > 0$, that is, $1 + x > e^{x - x^2/2}$,
+and hence
+\[
+  (1 + \beta)^{1 + \beta} > e^{(\beta - \beta^2/2)(1 + \beta)}
+  \added{{} = e^{\beta + \beta^2/2 - \beta^3/2}} .
+\]
+\added{The cubic term makes this bound useless for $\beta \ge 1$. We use
+instead the rational lower bound
+\begin{equation}\label{L11:eq:padelb}
+  \ln(1 + x) \ge \frac{2x}{2 + x} \qquad \text{for all } x \ge 0 .
+\end{equation}
+Since $2x/(2 + x) = x - x^2/2 + x^3/4 - \cdots$ for $\abs{x} < 2$, the
+right side agrees with the Taylor series up to the $x^2$ term. To prove it, let $h(x) = \ln(1 + x) - 2x/(2 + x)$. Then
+$h(0) = 0$ and
+\[
+  h'(x) = \frac{1}{1 + x} - \frac{4}{(2 + x)^2}
+  = \frac{x^2}{(1 + x)(2 + x)^2} \ge 0 .
+\]
+By \eqref{L11:eq:padelb},
+\[
+  \beta - (1 + \beta) \ln(1 + \beta)
+  \le \beta - \frac{2 \beta (1 + \beta)}{2 + \beta}
+  = -\frac{\beta^2}{2 + \beta} ,
+\]
+so $(1 + \beta)^{1 + \beta} \ge e^{\beta + \beta^2/(2 + \beta)}$.}
+Hence, by \eqref{L11:eq:cb},
+\[
+  \Pr\bigl[X \ge (1 + \beta) \mu\bigr]
+  < \added{e^{-\beta^2 \mu / (2 + \beta)}} .
+\]
+\added{For $\beta \ge 1$ we have $\beta / (2 + \beta) \ge 1/3$, so the
+right side is at most $e^{-\beta \mu / 3}$, which proves the theorem. For
+$0 < \beta \le 1$ we have $2 + \beta \le 3$, and the same bound gives
+$\Pr[X \ge (1 + \beta)\mu] < e^{-\beta^2 \mu / 3}$.}
+\end{proof}
+
+\begin{remark}
+The step $\E[e^{t(X_1 + \dots + X_n)}] = \E[\prod_i e^{t X_i}]$ uses
+$e^{a + b} = e^{a} e^{b}$. It is not true if the $X_i$ are matrices, since
+$e^{A+B} \ne e^{A} e^{B}$ in general (\cref{ch:L10}).
+\end{remark}
+
+For random matrices, the analogue of the Chernoff bound controls the
+extreme eigenvalues of a sum. Here $\preceq$ is the Loewner order
+(\cref{ch:L09}), and $\lmin$, $\lmax$ denote the smallest and largest
+eigenvalues.
+
+\begin{theorem}[Tropp~{\cite{tropp2012user}}]\label{L11:thm:tropp}
+Let $X_1, \dots, X_k$ be independent random symmetric $d \times d$ matrices
+with $0 \preceq X_i \preceq R I$ for some $R > 0$. Suppose that
+\[
+  \mu_{\min} \cdot I \preceq \sum_i \E[X_i] \preceq \mu_{\max} \cdot I .
+\]
+Then:
+\begin{enumerate}
+  \item[$(+)$] for every \added{$\delta \ge 0$},
+  \[
+    \Pr\Bigl[\lmax\Bigl(\sum_i X_i\Bigr) \ge (1 + \delta) \mu_{\max}\Bigr]
+    \le d \cdot \biggl(\frac{e^{\delta}}{(1 + \delta)^{1 + \delta}}
+      \biggr)^{\mu_{\max}/R}
+    \le d
+    \begin{cases}
+      e^{-\delta^2 \mu_{\max} / 3R} & \text{for } \delta \le 1,\\
+      e^{-\delta \mu_{\max} / 3R} & \text{for } \delta > 1;
+    \end{cases}
+  \]
+  \item[$(-)$] for every \added{$\delta$ with $0 \le \delta < 1$},
+  \[
+    \Pr\Bigl[\lmin\Bigl(\sum_i X_i\Bigr) \le (1 - \delta) \mu_{\min}\Bigr]
+    \le d \cdot \biggl(\frac{e^{-\delta}}{(1 - \delta)^{1 - \delta}}
+      \biggr)^{\mu_{\min}/R}
+    \le d \, e^{-\delta^2 \mu_{\min} / 2R} .
+  \]
+\end{enumerate}
+\end{theorem}
+
+We state Tropp's theorem without proof; see \cite{tropp2012user}.
+\added{The second inequality in each line is elementary. For $(+)$, it is
+the computation at the end of the proof of \cref{L11:thm:simplecb}, with
+$\delta$ for $\beta$.}
+
+\subsection{Tropp implies Ahlswede--Winter}
+
+We show that Tropp's theorem implies the Ahlswede--Winter theorem (AW) of
+\cref{ch:L08}. The AW hypotheses on the random $n \times n$ SPSD matrices
+$Y_1, \dots, Y_k$ are:
+\begin{enumerate}
+  \item the $Y_i$ are independent and identically distributed;
+  \item $\E[Y_i] = Z$;
+  \item $Y_i \preceq \mu Z$.
+\end{enumerate}
+Hypothesis 1) gives the independence that Tropp's theorem needs. To match
+hypotheses 2) and 3) with Tropp's, we normalize. Assume that
+\added{$Z$ is positive definite}, so that $Z^{-1/2}$ exists, and set
+$\bar{Y}_i = Z^{-1/2} Y_i Z^{-1/2}$. For a random matrix $Y_i$ with
+finitely many values, linearity of expectation gives
+\begin{align*}
+  \E[\bar{Y}_i] &= \sum_{Y} \Pr[Y_i = Y] \, Z^{-1/2} Y Z^{-1/2}\\
+  &= Z^{-1/2} \Bigl(\sum_{Y} \Pr[Y_i = Y] \, Y\Bigr) Z^{-1/2}\\
+  &= Z^{-1/2} Z Z^{-1/2} = I .
+\end{align*}
+For 3), note that the congruence $X \mapsto Z^{-1/2} X Z^{-1/2}$ preserves
+the Loewner order: for every $x$, the vector $y = Z^{-1/2} x$ satisfies
+$x^{\top} Z^{-1/2} X Z^{-1/2} x = y^{\top} X y$. Hence
+\[
+  \bar{Y}_i = Z^{-1/2} Y_i Z^{-1/2} \preceq Z^{-1/2} \mu Z Z^{-1/2}
+  = \mu I .
+\]
+Also $\bar{Y}_i \succeq 0$, by the same congruence.
+
+\added{Now apply Tropp's theorem to $\bar{Y}_1, \dots, \bar{Y}_k$, with
+$d = n$, $R = \mu$ and $\mu_{\min} = \mu_{\max} = k$, since
+$\sum_i \E[\bar{Y}_i] = kI$. For $0 < \varepsilon \le 1$, the event
+$(1 - \varepsilon) k I \preceq \sum_i \bar{Y}_i \preceq (1 + \varepsilon) k I$
+fails only if
+$\lmax(\sum_i \bar{Y}_i) > (1 + \varepsilon) k$ or
+$\lmin(\sum_i \bar{Y}_i) < (1 - \varepsilon) k$. For $\varepsilon = 1$ the
+second case is impossible, because $\sum_i \bar{Y}_i \succeq 0$. By $(+)$
+and $(-)$ and a union bound, this has probability at most
+$n e^{-\varepsilon^2 k / 3\mu} + n e^{-\varepsilon^2 k / 2\mu} \le
+2 n e^{-\varepsilon^2 k / 3\mu}$. Conjugating by $Z^{1/2}$ turns the event
+into $(1 - \varepsilon) Z \preceq \sum_i Y_i / k \preceq (1 + \varepsilon) Z$.
+This is the AW theorem, with the constant $c = 1/3$.}
+
+\begin{remark}
+\added{If $Z$ is singular, as in \cref{L11:ex:laplacian} below, where
+$Z = L$, the same argument works on the range of $Z$, with the
+pseudo-inverse $(Z^{\dagger})^{1/2}$ (\cref{ch:L09}) in place of $Z^{-1/2}$: the
+hypotheses $0 \preceq Y_i \preceq \mu Z$ force every $Y_i$ to vanish on the
+kernel of $Z$. On the range of $Z$, a space of dimension $\operatorname{rank}
+Z$ ($= n - 1$ for the Laplacian of a connected graph), we then have
+$\E[\bar{Y}_i] = I$ and $0 \preceq \bar{Y}_i \preceq \mu I$, so Tropp's
+theorem applies there with $d = \operatorname{rank} Z$. On all of $\R^n$,
+by contrast, $\E[\bar{Y}_i]$ is the orthogonal projection onto the range of
+$Z$, and $\lmin(\sum_i \bar{Y}_i) = 0$ always.}
+\end{remark}
+
+\subsection{Examples}
+
+\begin{example}\label{L11:ex:diag}
+Let $E_i$ be the $d \times d$ matrix with a single $1$ in diagonal
+position $i$ and zeros elsewhere:
+\[
+  E_i =
+  \begin{pmatrix}
+    0 & & & & \\
+    & \ddots & & & \\
+    & & 1 & & \\
+    & & & \ddots & \\
+    & & & & 0
+  \end{pmatrix}.
+\]
+Let the random matrix $Y$ be obtained by picking $i \in \{1, \dots, d\}$
+uniformly at random and returning $d E_i$. Then
+\[
+  \E[Y] = \sum_{i=1}^{d} \frac{1}{d} \, d E_i = \sum_{i} E_i = I .
+\]
+Let $Y_1, \dots, Y_k$ be independent copies of $Y$. Then
+\[
+  \sum_{i=1}^{k} \E[Y_i] = k I,
+  \qquad\text{so}\qquad
+  k I \preceq \sum_{i=1}^{k} \E[Y_i] \preceq k I .
+\]
+Each $Y_i$ satisfies $0 \preceq Y_i \preceq d I$. By Tropp's bound $(+)$
+with $R = d$, $\mu_{\max} = k$ and $\delta = 2$ (the case $\delta > 1$),
+\begin{equation}\label{L11:eq:star}
+  \Pr\Bigl[\lmax\Bigl(\sum_i Y_i\Bigr) \ge (1 + 2) k\Bigr]
+  \le d \, e^{-2k/3d}. \tag{$*$}
+\end{equation}
+Set $k = c\, d \ln d$ (rounded up to an integer, which only decreases the
+bound). Then the right side of \eqref{L11:eq:star} is
+\begin{align*}
+  d \, e^{-2 c d \ln d / 3d}
+  = d \cdot d^{-2c/3} = d^{1 - 2c/3}
+  = d^{-1} \qquad \text{for } c = 3.
+\end{align*}
+Thus, with $k = 3 d \ln d$ samples, $\lmax(\sum_i Y_i) < 3k$ with
+probability at least $1 - 1/d$.
+\end{example}
+
+\begin{example}\label{L11:ex:laplacian}
+Let $G = (V, E)$ be a graph with unit weights, $m$ edges and Laplacian
+$L = L(G)$. For an edge $e = (i, j)$, let
+\[
+  H_e = H_{ij} =
+  \begin{pmatrix}
+    \ddots & & & \\
+    & 1 & -1 & \\
+    & -1 & 1 & \\
+    & & & \ddots
+  \end{pmatrix}
+\]
+be its edge Laplacian, with the nonzero entries in rows and columns $i$
+and $j$. Then
+\[
+  L = \sum_{e \in E} H_e .
+\]
+Let the random matrix $Y$ be obtained by picking an edge $e \in E$
+uniformly at random and returning $m H_e$. Then
+\[
+  \E[Y] = \sum_{e \in E} \frac{1}{m} \, m H_e = \sum_{e \in E} H_e = L .
+\]
+\end{example}

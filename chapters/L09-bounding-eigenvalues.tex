@@ -1,0 +1,637 @@
+\section{Bounding Eigenvalues, Courant--Fischer, Path Embedding}\label{ch:L09}
+\chaptersource{Lecture of February 5, 2020. Based on Gary L.~Miller's
+handwritten notes. Lichen Zhang's scribe notes for this lecture were used as a
+reading aid and for a few explanatory sentences.}
+
+This lecture develops tools for bounding the eigenvalues of graph matrices.
+The central tool is the Courant--Fischer theorem, which describes every
+eigenvalue of a symmetric matrix as the value of an optimization problem
+over subspaces. We use it to bound the largest adjacency eigenvalue and the
+largest Laplacian eigenvalue in terms of degrees, to show that the Loewner
+order on matrices orders their eigenvalues, and to bound $\lambda_2$ of the
+path $P_n$ from above by a test vector. For a matching lower bound we
+introduce path embeddings, which compare the Laplacians of two graphs, and
+embed the complete graph $K_n$ into $P_n$. The conclusion is that
+$\lambda_2(P_n)$ lies between $4/n^2$ and $12/n^2$.
+
+\subsection{Mediant of fractions}
+
+\begin{definition}
+Let $a_1, \dots, a_n$ be real numbers and $b_1, \dots, b_n > 0$. The
+\emph{mediant} of the fractions $a_1/b_1, \dots, a_n/b_n$ is
+\[
+  \frac{\sum_{i=1}^{n} a_i}{\sum_{i=1}^{n} b_i} .
+\]
+\end{definition}
+
+\begin{lemma}[Mediant inequality]\label{L09:claim:mediant}
+Let \added{$a_1, \dots, a_n \in \R$} and $b_1, \dots, b_n > 0$. Then
+\[
+  \added{\min_i \frac{a_i}{b_i} \le{}}
+  \frac{\sum_{i} a_i}{\sum_{i} b_i} \le \max_i \frac{a_i}{b_i} .
+\]
+\end{lemma}
+
+\begin{proof}
+Consider the points $P_i = (b_i, a_i)$ in the right half-plane, so that the
+slope of the line from the origin to $P_i$ is $\operatorname{Slope}(P_i) =
+a_i/b_i$. Their center of mass is $P = \frac{1}{n}\bigl(\sum_i b_i, \sum_i
+a_i\bigr)$, and its slope is the mediant. The slope of $P$ is a weighted
+average of the slopes of the $P_i$:
+\[
+  \operatorname{Slope}(P)
+  = \frac{\sum_i a_i}{\sum_j b_j}
+  = \sum_{i} \frac{b_i}{\sum_j b_j} \cdot \frac{a_i}{b_i} ,
+\]
+with positive weights $b_i / \sum_j b_j$ that sum to $1$. A weighted average
+is at most the largest of the averaged numbers\added{, and at least the
+smallest}.
+\end{proof}
+
+\subsection{Courant--Fischer (CF)}
+
+Throughout this lecture, the eigenvalues of a symmetric matrix $A$ that is
+not a Laplacian are listed in decreasing order, $\mu_1 \ge \mu_2 \ge \dots
+\ge \mu_n$. For $x \ne 0$, the \emph{Rayleigh quotient} of $A$ at $x$ is
+$x^{\top} A x / x^{\top} x$. All minima and maxima of Rayleigh quotients
+over a subspace are taken over its nonzero vectors.
+
+\begin{theorem}[Courant--Fischer]\label{L09:thm:cf}
+Let $A \in \R^{n \times n}$ be symmetric with eigenvalues
+$\mu_1 \ge \dots \ge \mu_n$. Then for every $k \in \{1, \dots, n\}$,
+\begin{equation}\label{L09:eq:cf}
+  \mu_k
+  = \max_{\substack{S \subseteq \R^n\\ \dim(S) = k}} \;\min_{x \in S}
+      \frac{x^{\top} A x}{x^{\top} x}
+  = \min_{\substack{T \subseteq \R^n\\ \dim(T) = n-k+1}} \;\max_{x \in T}
+      \frac{x^{\top} A x}{x^{\top} x} ,
+\end{equation}
+where $S$ and $T$ range over linear subspaces.
+\end{theorem}
+
+\begin{remark}
+We can view the max--min form as a two-person game. The first player chooses
+a subspace $S$ of dimension $k$, and the second player then chooses a
+nonzero vector $x \in S$ to make the Rayleigh quotient as small as possible.
+The theorem says that $\mu_k$ is the value of this game.
+\end{remark}
+
+By the spectral theorem, $A$ has orthonormal eigenvectors
+$x_1, \dots, x_n$ with $A x_i = \mu_i x_i$. If $x = \sum_i c_i x_i$, then
+$x^{\top} x = \sum_i c_i^2$ and $x^{\top} A x = \sum_i \mu_i c_i^2$.
+
+\begin{proof}
+We first prove the max--min form, in two steps.
+
+($\ge$) Take $S = \langle x_1, \dots, x_k \rangle$ and a nonzero $x \in S$,
+say $x = \sum_{i=1}^{k} c_i x_i$. Since $\mu_i \ge \mu_k$ for every
+$i \le k$, the mediant inequality (\cref{L09:claim:mediant}, applied to the
+indices with $c_i \ne 0$, where the fractions are $\mu_i c_i^2 / c_i^2 =
+\mu_i$) gives
+\[
+  \frac{x^{\top} A x}{x^{\top} x}
+  = \frac{\sum_{i \le k} \mu_i c_i^2}{\sum_{i \le k} c_i^2}
+  \ge \mu_k .
+\]
+Hence the minimum over this particular $S$ is at least $\mu_k$, and so is
+the maximum over all $S$.
+
+($\le$) We show that every subspace $S$ with $\dim(S) = k$ satisfies
+\[
+  \min_{x \in S} \frac{x^{\top} A x}{x^{\top} x} \le \mu_k .
+\]
+Let $T = \langle x_k, \dots, x_n \rangle$, so that $\dim(T) = n - k + 1$.
+Since $\dim(S) + \dim(T) = n + 1 > n$, the intersection $S \cap T$ contains
+a nonzero vector $x$, and the minimum over $S$ is at most the value at
+this $x$. Write $x = \sum_{i=k}^{n} c_i x_i$. Since $\mu_i \le \mu_k$ for
+$i \ge k$, the mediant inequality, again applied to the indices with
+$c_i \ne 0$, gives
+\[
+  \frac{x^{\top} A x}{x^{\top} x}
+  = \frac{\sum_{k \le i \le n} \mu_i c_i^2}{\sum_{k \le i \le n} c_i^2}
+  \le \mu_k .
+\]
+Since $S$ was arbitrary, the maximum over all $S$ is at most $\mu_k$.
+
+\added{The min--max form follows by applying the max--min form to $-A$.
+The eigenvalues of $-A$ in decreasing order are $-\mu_n \ge \dots \ge
+-\mu_1$, so $-\mu_k$ is its $(n-k+1)$-th largest eigenvalue, and
+\[
+  -\mu_k = \max_{\dim(T) = n-k+1} \min_{x \in T}
+    \Bigl(-\frac{x^{\top} A x}{x^{\top} x}\Bigr)
+  = -\min_{\dim(T) = n-k+1} \max_{x \in T} \frac{x^{\top} A x}{x^{\top} x} .
+  \qedhere
+\]}
+\end{proof}
+
+\subsection{Degrees and the extreme eigenvalues}
+
+Let $G = (V, E, w)$ be a graph on $n$ vertices with nonnegative weights,
+adjacency matrix $A$ and degree matrix $D$. Let $\mu_1 \ge \dots \ge \mu_n$
+be the eigenvalues of $A$, and let $d_{\max}$ and
+$d_{\mathrm{avg}} = \frac{1}{n} \sum_{v} d_v$ be the maximum and the
+average degree. For unit weights, $d_{\mathrm{avg}} = 2m/n$.
+
+\begin{lemma}\label{L09:lem:mu1}
+\[
+  d_{\mathrm{avg}} \overset{\text{(a)}}{\le} \mu_1
+  \overset{\text{(b)}}{\le} d_{\max} .
+\]
+\end{lemma}
+
+\begin{proof}
+(a) By Courant--Fischer with $k = 1$, and with the test vector $\one$,
+\[
+  \mu_1 = \max_{x \ne 0} \frac{x^{\top} A x}{x^{\top} x}
+  \ge \frac{\one^{\top} A \one}{\one^{\top} \one}
+  = \frac{\sum_{v} d_v}{n} = d_{\mathrm{avg}} .
+\]
+
+(b) Let $A x = \mu_1 x$ with $x \ne 0$. Replacing $x$ by $-x$ if
+necessary, the largest entry of $x$ is positive; let $v$ be a vertex with
+$x_v \ge x_u$ for all $u \in V$, so $x_v > 0$. Since the entries of $A$ are
+nonnegative,
+\[
+  \mu_1 = \frac{(Ax)_v}{x_v} = \frac{\sum_u A_{vu} x_u}{x_v}
+  \le \sum_u A_{vu} = d_v \le d_{\max} . \qedhere
+\]
+\end{proof}
+
+For the next lemma, $G$ has unit weights.
+
+\begin{lemma}\label{L09:lem:regular}
+Let $G$ be a connected graph with unit weights. Then $G$ is $d$-regular if
+and only if $\mu_1 = d = d_{\max}$.
+\end{lemma}
+
+\begin{proof}
+($\Rightarrow$) If $G$ is $d$-regular, then $d_{\max} = d$, and
+\[
+  A \begin{pmatrix} 1 \\ \vdots \\ 1 \end{pmatrix}
+  = d \begin{pmatrix} 1 \\ \vdots \\ 1 \end{pmatrix} .
+\]
+Moreover $d_{\mathrm{avg}} = d_{\max} = d$, so $\mu_1 = d$ by
+\cref{L09:lem:mu1}.
+
+($\Leftarrow$) Suppose $\mu_1 = d = d_{\max}$, and let $A x = d x$ with
+$x \ne 0$. As in the proof of \cref{L09:lem:mu1}, we may assume that the
+largest entry $x_v$ of $x$ is positive. Then
+\[
+  d x_v = \sum_{(v,u) \in E} x_u ,
+\]
+and we claim that $x_u = x_v$ for every neighbor $u$ of $v$. \added{Indeed,
+each $x_u \le x_v$, and $v$ has $\deg(v) \le d$ neighbors, so
+\[
+  d x_v = \sum_{(v,u) \in E} x_u \le \deg(v)\, x_v \le d x_v .
+\]
+Equality holds throughout, which forces $x_u = x_v$ for every neighbor $u$
+(and $\deg(v) = d$).} Every neighbor of $v$ therefore also attains the
+largest entry, and the same argument applies to it. Since $G$ is connected,
+$x_u = x_v$ for all $u \in V$. Hence $x$ is a multiple of $\one$, and
+$A \one = d \one$ says that every vertex has degree $d$.
+\end{proof}
+
+\begin{lemma}\label{L09:lem:lmax}
+Let $G$ be a graph with nonnegative weights and Laplacian $L = L(G)$, with
+eigenvalues $0 = \lambda_1 \le \lambda_2 \le \dots \le \lambda_n$. Then
+$\lambda_n \le 2 d_{\max}$.
+\end{lemma}
+
+\begin{proof}
+Since $L = D - A$, Courant--Fischer gives
+\[
+  \lambda_n = \max_{x \ne 0} \frac{x^{\top} D x - x^{\top} A x}{x^{\top} x}
+  \le \lmax(D) - \lmin(A) \le d_{\max} - (-d_{\max}) = 2 d_{\max} .
+\]
+Here $\lmax(D) = d_{\max}$ because $D$ is diagonal. \added{For the bound
+$\lmin(A) \ge -d_{\max}$, let $\abs{x}$ denote the vector with entries
+$\abs{x_i}$. Since $A$ has nonnegative entries,
+$\abs{x^{\top} A x} \le \abs{x}^{\top} A \abs{x} \le \mu_1\, x^{\top} x$,
+so $\lmin(A) \ge -\mu_1 \ge -d_{\max}$ by Courant--Fischer and
+\cref{L09:lem:mu1}.}
+\end{proof}
+
+\subsection{The Loewner order}
+
+\begin{definition}
+Let $A, B \in \R^{n \times n}$ be symmetric. We write $A \succeq 0$ if
+$x^{\top} A x \ge 0$ for all $x \in \R^n$. More generally, $A \preceq B$ if
+$x^{\top} A x \le x^{\top} B x$ for all $x$, that is, if $B - A \succeq 0$.
+This partial order is the \emph{Loewner order}.
+\end{definition}
+
+The order is transitive: if $A \preceq B$ and $B \preceq C$, then
+$A \preceq C$. It is compatible with addition: if $A \preceq B$, then
+$A + C \preceq B + C$ for every symmetric $C$. Both facts follow at once
+from the definition.
+
+For graphs $G$ and $H$ on the same vertex set, we write $G \preceq H$ if
+$L_G \preceq L_H$. If $G \cup H$ denotes the graph on the same vertex set
+whose edge weights are the sums of those of $G$ and $H$, then
+$L_{G \cup H} = L_G + L_H$ and $L_H \succeq 0$, so $G \preceq G \cup H$.
+
+\begin{theorem}\label{L09:thm:loewner}
+Let $A, B \in \R^{n \times n}$ be symmetric with $A \preceq B$, and let
+$\lambda_k(\cdot)$ denote the $k$-th largest eigenvalue. Then
+$\lambda_k(A) \le \lambda_k(B)$ for every $k \in \{1, \dots, n\}$.
+\end{theorem}
+
+\begin{proof}
+For every subspace $T$ and every nonzero $x \in T$, the Rayleigh quotient
+of $B$ at $x$ is at least that of $A$. Hence, by Courant--Fischer,
+\[
+  \lambda_k(B)
+  = \min_{\dim(T) = n-k+1} \max_{x \in T} \frac{x^{\top} B x}{x^{\top} x}
+  \ge \min_{\dim(T) = n-k+1} \max_{x \in T} \frac{x^{\top} A x}{x^{\top} x}
+  = \lambda_k(A) . \qedhere
+\]
+\end{proof}
+
+Since the $k$-th smallest eigenvalue is the $(n-k+1)$-th largest, the
+theorem holds equally for eigenvalues listed in increasing order. This is
+how we use it for $\lambda_2$ of Laplacians below.
+
+\subsection{Pseudo-inverse}
+
+\begin{definition}
+For $a \in \R$, let
+\[
+  a^{\dagger} =
+  \begin{cases}
+    0 & \text{if } a = 0,\\
+    a^{-1} & \text{otherwise.}
+  \end{cases}
+\]
+For a diagonal matrix $D$, let $D^{\dagger}$ be the diagonal matrix with
+$(D^{\dagger})_{ii} = D_{ii}^{\dagger}$.
+\end{definition}
+
+A symmetric matrix $A$ can be written as $A = U^{\top} \Lambda
+U$ with $U$ orthogonal and $\Lambda$ diagonal, by the
+spectral theorem.
+
+\begin{definition}
+The \emph{pseudo-inverse} of a symmetric matrix
+$A = U^{\top} \Lambda U$ is
+$A^{\dagger} = U^{\top} \Lambda^{\dagger} U$.
+\end{definition}
+
+\subsection{Effective resistance and the Loewner order}
+
+Let $G = (V, E, w)$ be a connected graph with positive weights on the
+vertex set $V = \{v_1, \dots, v_n\}$, and let $\ER_{ij}$ denote the
+effective resistance between $v_i$ and $v_j$ in $G$
+(\cref{ch:L02,ch:L03}). Let $G_{1n} = (V, \{(v_1, v_n)\})$ be the graph on
+the same vertex set whose only edge, of weight $1$, joins $v_1$ and $v_n$:
+\begin{center}
+\begin{tikzpicture}
+  \fill (0,0) circle (1.6pt) node[above] {$v_1$};
+  \fill (2,0) circle (1.6pt) node[above] {$v_n$};
+  \draw[thick] (0,0) -- (2,0);
+\end{tikzpicture}
+\end{center}
+Its Laplacian $L_{G_{1n}}$ satisfies $x^{\top} L_{G_{1n}} x = (x_1 - x_n)^2$.
+
+\begin{proposition}\label{L09:claim:er}
+For every real $\alpha$, we have $G_{1n} \preceq \alpha G$ if and only if
+$\ER_{1n} \le \alpha$.
+\end{proposition}
+
+We prove that $G_{1n} \preceq \alpha G$ implies $\ER_{1n} \le \alpha$; the
+converse is \cref{L09:hw:er}.
+
+\begin{proof}[Proof of the forward direction]
+Let $f$ be the unit potential flow (the electrical flow) from $v_1$ to
+$v_n$, and let $\varphi$ be its vector of potentials. Its energy is
+$f^{\top} R f = \varphi^{\top} L \varphi$ (\cref{ch:L03}), and it equals
+$\ER_{1n}$. A unit flow has potential drop $\varphi_1 - \varphi_n = \ER_{1n}$,
+so $\varphi^{\top} L_{G_{1n}} \varphi = (\ER_{1n})^2$. Applying
+$G_{1n} \preceq \alpha G$ to the vector $\varphi$ gives
+\[
+  (\ER_{1n})^2 = \varphi^{\top} L_{G_{1n}} \varphi
+  \le \alpha\, \varphi^{\top} L \varphi = \alpha \ER_{1n} .
+\]
+Since $\ER_{1n} > 0$, dividing by $\ER_{1n}$ gives $\ER_{1n} \le \alpha$.
+\end{proof}
+
+\begin{homework}\label{L09:hw:er}
+Show that $\ER_{1n} \le \alpha$ implies $G_{1n} \preceq \alpha G$.
+\end{homework}
+
+\subsection{Upper bounding \texorpdfstring{$\lambda_2$}{lambda 2}}
+
+Let $L$ be the Laplacian of a graph, with eigenvalues
+$0 = \lambda_1 \le \lambda_2 \le \dots \le \lambda_n$. Since $L \one = 0$,
+we may choose an orthonormal eigenbasis $u_1, \dots, u_n$ with
+$u_1 = \one / \sqrt{n}$ and $L u_i = \lambda_i u_i$. A nonzero
+$x \perp \one$ has the form $x = \sum_{i \ge 2} c_i u_i$, so, as in the
+proof of Courant--Fischer, $x^{\top} L x / x^{\top} x = \sum_{i \ge 2}
+\lambda_i c_i^2 / \sum_{i \ge 2} c_i^2 \ge \lambda_2$, with equality at
+$x = u_2$. Hence
+\[
+  \lambda_2 = \min_{\substack{v \ne 0\\ v^{\top} \one = 0}}
+    \frac{v^{\top} L v}{v^{\top} v} .
+\]
+Thus every nonzero $x$ with $x \perp \one$ satisfies
+\begin{equation}\label{L09:eq:upper}
+  \lambda_2 \le \frac{x^{\top} L x}{x^{\top} x} .
+\end{equation}
+To bound $\lambda_2$ from above, it suffices to exhibit one good test vector.
+
+\begin{example}\label{L09:ex:pathupper}
+Let $P_n$ be the path on the vertices $1, \dots, n$ with unit weights, and
+take the test vector with evenly spaced entries
+\[
+  x = \added{\Bigl(-\frac{n-1}{2}, -\frac{n-1}{2} + 1, \dots,
+  \frac{n-1}{2} - 1, \frac{n-1}{2}\Bigr)} ,
+\]
+\added{that is, $x_i = i - \frac{n+1}{2}$}. The entries are symmetric about $0$, so
+$\one^{\top} x = 0$. Consecutive entries differ by $1$, and
+\begin{align*}
+  x^{\top} L_{P_n} x &= \sum_{i=1}^{n-1} (x_i - x_{i+1})^2 = n - 1,\\
+  x^{\top} x &= \sum_{i=1}^{n} \Bigl(i - \frac{n+1}{2}\Bigr)^2
+    = \added{\frac{n (n^2 - 1)}{12}} .
+\end{align*}
+Thus, by \eqref{L09:eq:upper},
+\[
+  \lambda_2(P_n) \le \frac{n-1}{\added{n (n^2 - 1) / 12}}
+  = \added{\frac{12}{n (n+1)}} \le \frac{12}{n^2} .
+\]
+\end{example}
+
+To see that this bound is tight up to a constant factor, we need a
+matching lower bound on $\lambda_2(P_n)$. We obtain one by comparing $P_n$
+with the complete graph, whose spectrum we compute first.
+
+\subsection{Lower bounding \texorpdfstring{$\lambda_2$}{lambda 2}}
+
+\begin{proposition}\label{L09:prop:kn}
+The Laplacian of the complete graph $K_n$ with unit weights has eigenvalues
+$0$ (once) and $n$ (with multiplicity $n - 1$).
+\end{proposition}
+
+\begin{proof}
+The Laplacian is
+\[
+  L(K_n) =
+  \begin{pmatrix}
+    n-1 & -1 & \cdots & -1\\
+    -1 & n-1 & \cdots & -1\\
+    \vdots & & \ddots & \vdots\\
+    -1 & -1 & \cdots & n-1
+  \end{pmatrix}
+  = n I - \one \one^{\top} .
+\]
+For example,
+\[
+  L(K_n)
+  \begin{pmatrix} 1 \\ -1 \\ 0 \\ \vdots \\ 0 \end{pmatrix}
+  = \begin{pmatrix} n \\ -n \\ 0 \\ \vdots \\ 0 \end{pmatrix}
+  = n \begin{pmatrix} 1 \\ -1 \\ 0 \\ \vdots \\ 0 \end{pmatrix} .
+\]
+In the same way, since $\one^{\top} (e_i - e_{i+1}) = 0$, each of the
+vectors
+\[
+  x_1 = \begin{pmatrix} 1 \\ -1 \\ 0 \\ \vdots \\ 0 \end{pmatrix}, \quad
+  x_2 = \begin{pmatrix} 0 \\ 1 \\ -1 \\ 0 \\ \vdots \end{pmatrix}, \quad
+  \dots, \quad
+  x_{n-1} = \begin{pmatrix} 0 \\ \vdots \\ 0 \\ 1 \\ -1 \end{pmatrix}
+\]
+satisfies $L(K_n) x_i = n x_i$. These $n - 1$ vectors are linearly
+independent, so $n$ has multiplicity at least $n - 1$. The remaining
+eigenvalue is $0$, with eigenvector $\one$.
+\end{proof}
+
+\subsection{Path embedding}
+
+\begin{definition}
+Let $G = (V, E_G)$ (the \emph{guest}) and $H = (V, E_H)$ (the \emph{host})
+be graphs with unit weights on the same vertex set. A \emph{path embedding}
+of $G$ into $H$ is a map
+\[
+  f \colon E_G \to \{\text{paths in } H\}
+\]
+such that, for every edge $(u, v) \in E_G$, $f((u, v))$ is a path from $u$
+to $v$ in $H$.
+\end{definition}
+
+\begin{definition}
+The \emph{congestion} of a path embedding $f$ is the largest number of
+paths $f(e)$, $e \in E_G$, that use a single edge of $H$, and its
+\emph{dilation} is the length (number of edges) of the longest path:
+\[
+  \text{congestion} = \max_{e' \in E_H}
+    \abs{\{e \in E_G \mid e' \in f(e)\}},
+  \qquad
+  \text{dilation} = \max_{e \in E_G} \abs{f(e)} .
+\]
+\end{definition}
+
+\begin{example}\label{L09:ex:k4c4}
+Let $G = K_4$ and $H = C_4$ on the vertices $1, 2, 3, 4$:
+\begin{center}
+\begin{tikzpicture}[v/.style={circle,fill,inner sep=1.4pt}]
+  \begin{scope}
+    \node[v,label=below left:{$1$}] (a) at (0,0) {};
+    \node[v,label=below right:{$2$}] (b) at (1.2,0) {};
+    \node[v,label=above right:{$3$}] (c) at (1.2,1.2) {};
+    \node[v,label=above left:{$4$}] (d) at (0,1.2) {};
+    \draw (a) -- (b) -- (c) -- (d) -- (a) (a) -- (c) (b) -- (d);
+    \node at (0.6,-0.65) {$K_4$};
+  \end{scope}
+  \begin{scope}[xshift=3cm]
+    \node[v,label=below left:{$1$}] (a) at (0,0) {};
+    \node[v,label=below right:{$2$}] (b) at (1.2,0) {};
+    \node[v,label=above right:{$3$}] (c) at (1.2,1.2) {};
+    \node[v,label=above left:{$4$}] (d) at (0,1.2) {};
+    \draw (a) -- (b) -- (c) -- (d) -- (a);
+    \node at (0.6,-0.65) {$C_4$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+Each edge of $K_4$ that is also an edge of $C_4$ is mapped to itself. The
+two diagonals are mapped to paths of length $2$: $f((1, 3))$ is the path
+$1, 4, 3$, and $f((2, 4))$ is the path $2, 3, 4$:
+\begin{center}
+\begin{tikzpicture}[v/.style={circle,draw,inner sep=1.4pt}]
+  \node[v,label=below left:{$1$}] (a) at (0,0) {};
+  \node[v,label=above right:{$3$}] (c) at (1.2,1.2) {};
+  \draw (a) -- (c);
+  \draw[-{Implies},double distance=1.5pt] (1.6,0.6) -- node[above] {$f$} (2.4,0.6);
+  \begin{scope}[xshift=2.8cm]
+    \node[v,label=below left:{$1$}] (a) at (0,0) {};
+    \node[v,label=above left:{$4$}] (d) at (0,1.2) {};
+    \node[v,label=above right:{$3$}] (c) at (1.2,1.2) {};
+    \draw (a) -- (d) -- (c);
+  \end{scope}
+  \begin{scope}[xshift=5.8cm]
+    \node[v,label=above left:{$4$}] (d) at (0,1.2) {};
+    \node[v,label=below right:{$2$}] (b) at (1.2,0) {};
+    \draw (d) -- (b);
+    \draw[-{Implies},double distance=1.5pt] (1.6,0.6) -- node[above] {$f$} (2.4,0.6);
+  \end{scope}
+  \begin{scope}[xshift=8.6cm]
+    \node[v,label=above left:{$4$}] (d) at (0,1.2) {};
+    \node[v,label=above right:{$3$}] (c) at (1.2,1.2) {};
+    \node[v,label=below right:{$2$}] (b) at (1.2,0) {};
+    \draw (d) -- (c) -- (b);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+The edge $(3, 4)$ of $C_4$ lies on three paths (its own and both diagonal
+paths), and every other edge lies on at most two. Hence the congestion
+is $3$, and the dilation is $2$.
+\end{example}
+
+\subsection{Laplacian as a sum of Laplacians}
+
+For $i \ne j$, let $E_{ij}$ and $P_{ij}$ be the $n \times n$ matrices
+\[
+  E_{ij} =
+  \begin{pmatrix}
+    \ddots & & & \\
+    & 1 & -1 & \\
+    & -1 & 1 & \\
+    & & & \ddots
+  \end{pmatrix},
+  \qquad
+  P_{ij} =
+  \begin{pmatrix}
+    \ddots & & & \\
+    & 1 & 1 & \\
+    & 1 & 1 & \\
+    & & & \ddots
+  \end{pmatrix},
+\]
+whose only nonzero entries lie in rows and columns $i$ and $j$. Thus
+$E_{ij} = (e_i - e_j)(e_i - e_j)^{\top}$ is the Laplacian of the single
+edge $(i, j)$, and $P_{ij} = (e_i + e_j)(e_i + e_j)^{\top}$. Both are
+positive semidefinite.
+
+\begin{proposition}\label{L09:prop:edgesum}
+The Laplacian of $G = (V, E, w)$ is $L_G = \sum_{(i,j) \in E} w_{ij}
+E_{ij}$, with each edge counted once.
+\end{proposition}
+
+\begin{proof}
+Write $L_G = B C B^{\top}$ (\cref{ch:L02}) as a sum of outer products of
+the columns of $B$. The column of an edge $(i, j)$ is $\pm(e_i - e_j)$,
+and its outer product with itself is $E_{ij}$.
+\end{proof}
+
+\begin{definition}
+A matrix $A \in \R^{n \times n}$ is \emph{diagonally dominant} if
+$A_{ii} \ge \sum_{j \ne i} \abs{A_{ij}}$ for every $i$. It is \emph{SDD}
+(symmetric diagonally dominant) if it is also symmetric.
+\end{definition}
+
+\begin{proposition}\label{L09:prop:sdd}
+If $A$ is SDD, then
+\[
+  A = \sum_{\substack{\added{i < j}\\ A_{ij} < 0}} (-A_{ij})\, E_{ij}
+    + \sum_{\substack{\added{i < j}\\ A_{ij} > 0}} A_{ij} P_{ij}
+    + D ,
+\]
+where $D$ is diagonal with nonnegative entries.
+\end{proposition}
+
+\begin{proof}
+\added{Let $A'$ denote the sum of the first two terms. For $i < j$, the
+$(i, j)$ entry of $A'$ comes only from the term of the pair $\{i, j\}$, and
+equals $A_{ij}$ in both cases. The $(i, i)$ entry of $A'$ is
+$\sum_{j \ne i} \abs{A_{ij}}$, since each pair $\{i, j\}$ with
+$A_{ij} \ne 0$ contributes $\abs{A_{ij}}$. Hence $D = A - A'$ is diagonal
+with $D_{ii} = A_{ii} - \sum_{j \ne i} \abs{A_{ij}} \ge 0$.}
+\end{proof}
+
+\begin{theorem}\label{L09:thm:embedding}
+Let $G$ and $H$ be graphs with unit weights on the same vertex set. If
+$f \colon G \to H$ is a path embedding with congestion $c$ and dilation
+$d$, then
+\[
+  L_G \preceq c \cdot d \, L_H .
+\]
+\end{theorem}
+
+\begin{proof}
+Let $e_1, \dots, e_m$ be the edges of $G$, and let $E_1, \dots, E_m$ be
+their edge Laplacians, so that $L_G = \sum_i E_i$ by
+\cref{L09:prop:edgesum}. For each $i$, let $P_i$ be the \emph{path
+Laplacian} of $f(e_i)$, the sum of the edge Laplacians of the edges of
+$H$ on the path $f(e_i)$.
+
+First, $\sum_i P_i \preceq c\, L_H$. Indeed, $\sum_i P_i = \sum_{e' \in
+E_H} n_{e'} L_{e'}$, where $L_{e'}$ is the edge Laplacian of $e'$ and
+$n_{e'}$ is the number of paths $f(e_i)$ that use $e'$. By the definition
+of congestion $n_{e'} \le c$, and $L_{e'} \succeq 0$, so
+$\sum_i P_i \preceq c \sum_{e'} L_{e'} = c\, L_H$.
+
+Next, fix $x \in \R^n$. \added{For each $i$, let $e_i = (u_0, u_\ell)$ and
+let $f(e_i)$ be the path $u_0, u_1, \dots, u_\ell$, with $\ell \le d$. By
+the Cauchy--Schwarz inequality,
+\[
+  x^{\top} E_i x = \Bigl(\sum_{t=1}^{\ell} (x_{u_{t-1}} - x_{u_t})\Bigr)^2
+  \le \ell \sum_{t=1}^{\ell} (x_{u_{t-1}} - x_{u_t})^2
+  \le d \, x^{\top} P_i x .
+\]
+In particular, $x^{\top} E_i x = 0$ whenever $x^{\top} P_i x = 0$. Let $I$
+be the set of indices $i$ with $x^{\top} P_i x > 0$. If $I$ is empty, then
+$x^{\top} L_G x = 0 \le c\, d\, x^{\top} L_H x$. Otherwise,} the mediant
+inequality gives
+\[
+  \frac{x^{\top} L_G x}{\sum_{i} x^{\top} P_i x}
+  = \frac{\sum_{i \in I} x^{\top} E_i x}{\sum_{i \in I} x^{\top} P_i x}
+  \le \max_{i \in I} \frac{x^{\top} E_i x}{x^{\top} P_i x} \le d .
+\]
+Combining this with the first step,
+\[
+  x^{\top} L_G x \le d \sum_{i} x^{\top} P_i x \le c \cdot d \,
+  x^{\top} L_H x .
+\]
+Since $x$ was arbitrary, $L_G \preceq c\, d\, L_H$.
+\end{proof}
+
+\subsection{Back to \texorpdfstring{$\lambda_2$}{lambda 2} for \texorpdfstring{$P_n$}{Pn}}
+
+Let $f \colon K_n \to P_n$ be the path embedding that maps each edge
+$(i, j)$ of $K_n$, with $i < j$, to the path $i, i+1, \dots, j$; since
+$P_n$ is a tree, this is the only path embedding. The edge $(k, k+1)$ of
+$P_n$ lies on the paths of the $k (n - k)$ pairs with $i \le k < j$. This
+number is largest at the middle edge:
+\begin{center}
+\begin{tikzpicture}[v/.style={circle,fill,inner sep=1.3pt}]
+  \node[v] (l) at (0,0) {};
+  \node[v] (m1) at (2.9,0) {};
+  \node[v] (m2) at (3.5,0) {};
+  \node[v] (r) at (6.4,0) {};
+  \draw (l) -- (r);
+  \draw[very thick] (m1) -- (m2);
+  \node[below] at (1.45,0) {$n/2$};
+  \node[below] at (4.95,0) {$n/2$};
+  \node[above] at (3.2,0.1) {$c = (n/2)^2$};
+\end{tikzpicture}
+\end{center}
+so the congestion is \added{$c = \lfloor n/2 \rfloor \lceil n/2 \rceil \le
+(n/2)^2$}, with equality for even $n$. The dilation is $d = n - 1$, from
+the edge $(1, n)$.
+
+\begin{theorem}\label{L09:thm:pathl2}
+For every $n \ge 2$,
+\[
+  \frac{4}{n^2} \le \lambda_2(P_n) \le \frac{12}{n^2} .
+\]
+\end{theorem}
+
+\begin{proof}
+The upper bound is \cref{L09:ex:pathupper}. For the lower bound, the
+embedding theorem (\cref{L09:thm:embedding}) gives
+$L_{K_n} \preceq c\, d\, L_{P_n}$, and \cref{L09:thm:loewner}, applied to
+the second-smallest eigenvalue, gives
+$\lambda_2(K_n) \le c\, d\, \lambda_2(P_n)$. Since $\lambda_2(K_n) = n$ by
+\cref{L09:prop:kn},
+\[
+  \lambda_2(P_n) \ge \frac{n}{c \cdot d}
+  \ge \frac{n}{(n/2)^2 (n-1)} = \frac{4}{n(n-1)} \ge \frac{4}{n^2} .
+  \qedhere
+\]
+\end{proof}

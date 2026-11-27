@@ -1,0 +1,386 @@
+\section{Random Walks and Perfect Bipartite Matching}\label{ch:L30}
+\chaptersource{Lecture of April 17, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+The Ford--Fulkerson method finds a maximum flow by repeatedly finding an
+augmenting path in a residual graph. This lecture applies it to the
+simplest case, perfect matching in a regular bipartite graph, and finds
+each augmenting path with a random walk in the residual graph. The main
+result, due to Goel, Kapralov and Khanna~\cite{goel2013perfect}, is that
+the walks find a perfect matching in total expected time
+$O(n \log n)$, with no dependence on the number of edges or on the degree.
+We reduce this to a bound on the expected number of back edges on a single
+walk, and compute that number exactly by solving linear equations for
+these expectations.
+
+\subsection{Randomized perfect bipartite matching}
+
+An \emph{integral max-flow problem} $G = (V, E, s, t, \mathrm{cap})$
+consists of a directed graph $(V, E)$, a source $s$, a sink $t$ and
+integral capacities $\mathrm{cap} \colon E \to \Z_{\ge 0}$.
+
+\begin{theorem}[Ford--Fulkerson]\label{L30:thm:ff}
+Every integral max-flow problem $G$ has an integral maximum flow, and the
+value of a maximum flow equals the minimum capacity of a cut separating
+$s$ from $t$.
+\end{theorem}
+
+We use this classical theorem without proof. An integral max-flow problem
+can also have maximum flows that are not integral; the next example has
+one when $d \ge 2$.
+
+\begin{example}\label{L30:ex:regular}
+Let $G_d$ be a $d$-regular bipartite graph with sides $X$ and $Y$, where
+$d \ge 1$. Counting edges from each side gives $d \abs{X} = d \abs{Y}$, so
+$\abs{X} = \abs{Y}$. Our goal is a perfect matching, and we set this up as
+a flow problem: add a source $s$ with an edge to every $x \in X$ and a sink
+$t$ with an edge from every $y \in Y$, direct every edge of $G_d$ from $X$
+to $Y$, and give all edges capacity $1$.
+\begin{center}
+\begin{tikzpicture}[>=Stealth, thick, shorten >=1pt,
+    v/.style={circle,fill,inner sep=1.3pt}, every node/.style={font=\small}]
+  \node[v,label=left:$s$] (s) at (0,0) {};
+  \node[v,label=right:$t$] (t) at (5,0) {};
+  \foreach \i/\h in {1/2,2/1,3/0,4/-1,5/-2} {
+    \node[v] (x\i) at (1.8,0.7*\h) {};
+    \node[v] (y\i) at (3.2,0.7*\h) {};
+  }
+  \node at (1.8,1.9) {$X$};
+  \node at (3.2,1.9) {$Y$};
+  \foreach \i in {1,...,5} {
+    \draw[->] (s) -- (x\i);
+    \draw[->] (y\i) -- (t);
+    \draw[->] (x\i) -- (y\i);
+  }
+  \foreach \i/\j in {1/2,2/3,3/4,4/5,5/1} \draw[->] (x\i) -- (y\j);
+  \node[right, align=left] at (5.9,0.2) {unit capacities,\\ degree $d$};
+\end{tikzpicture}
+\end{center}
+Put flow $1$ on every edge out of $s$ and on every edge into $t$, and flow
+$1/d$ on every edge between $X$ and $Y$. Flow is conserved, since each
+vertex of $X$ or $Y$ has one edge of flow $1$ and $d$ edges of flow $1/d$.
+This flow has value $\abs{X} = \abs{Y}$ and saturates every edge out of
+$s$, so it is a maximum flow. By \cref{L30:thm:ff} there is also an
+integral flow of value $\abs{X}$, and the edges between $X$ and $Y$ that
+carry flow $1$ in it form a perfect matching. Therefore $G_d$ has a perfect
+matching. The fractional flow, however, does not tell us which edges form
+one.
+\end{example}
+
+\paragraph{Ford--Fulkerson.}
+Given a flow, the \emph{residual graph} has a \emph{forward edge} $(u, v)$
+for every edge $(u, v)$ with unused capacity and a \emph{back edge}
+$(v, u)$ for every edge $(u, v)$ that carries positive flow. An
+\emph{augmenting path} is a path from $s$ to $t$ in the residual graph.
+With unit capacities and an integral flow, every edge is either empty and
+gives a forward edge, or saturated and gives a back edge. For example, take
+the following input with unit capacities.
+\begin{center}
+\begin{tikzpicture}[>=Stealth, thick, shorten >=1pt, x=1.1cm, y=1cm,
+    v/.style={circle,fill,inner sep=1.3pt}, every node/.style={font=\small}]
+  \node[v,label=left:$s$] (s) at (0,0) {};
+  \node[v] (x1) at (1,0.8) {};  \node[v] (y1) at (2,0.8) {};
+  \node[v] (x2) at (1,0)   {};  \node[v] (y2) at (2,0)   {};
+  \node[v] (x3) at (1,-0.8) {}; \node[v] (y3) at (2,-0.8) {};
+  \node[v,label=right:$t$] (t) at (3,0) {};
+  \foreach \a/\b in {s/x1,s/x2,s/x3,x1/y1,x1/y2,x2/y1,x2/y3,x3/y2,x3/y3,
+                     y1/t,y2/t,y3/t}
+    \draw[->] (\a) -- (\b);
+  \coordinate (fe) at ($(y1)!0.4!(t)$);
+  \draw[gray, thin, <-, shorten >=0pt] (fe) to[out=60,in=180] (3.4,1.4)
+    node[right] {forward edge};
+\end{tikzpicture}
+\end{center}
+Suppose that we have found two augmenting paths, each carrying one unit of
+flow:
+\begin{center}
+\begin{tikzpicture}[thick, x=1.1cm, y=1cm,
+    v/.style={circle,fill,inner sep=1.3pt}, every node/.style={font=\small}]
+  \node[v,label=left:$s$] (s) at (0,0) {};
+  \node[v] (x1) at (1,0.8) {};  \node[v] (y1) at (2,0.8) {};
+  \node[v] (x2) at (1,0)   {};  \node[v] (y2) at (2,0)   {};
+  \node[v] (x3) at (1,-0.8) {}; \node[v] (y3) at (2,-0.8) {};
+  \node[v,label=right:$t$] (t) at (3,0) {};
+  \draw (s) -- (x1) -- (y2) -- (t);
+  \draw (s) -- (x2) -- (y3) -- (t);
+\end{tikzpicture}
+\end{center}
+This flow has the following residual graph.
+\begin{center}
+\begin{tikzpicture}[>=Stealth, thick, shorten >=1pt, x=1.1cm, y=1cm,
+    v/.style={circle,fill,inner sep=1.3pt}, every node/.style={font=\small}]
+  \node[v,label=left:$s$] (s) at (0,0) {};
+  \node[v] (x1) at (1,0.8) {};  \node[v] (y1) at (2,0.8) {};
+  \node[v] (x2) at (1,0)   {};  \node[v] (y2) at (2,0)   {};
+  \node[v] (x3) at (1,-0.8) {}; \node[v] (y3) at (2,-0.8) {};
+  \node[v,label=right:$t$] (t) at (3,0) {};
+  \foreach \a/\b in {x1/s,x2/s,s/x3,x1/y1,y2/x1,x2/y1,y3/x2,x3/y2,x3/y3,
+                     y1/t,t/y2,t/y3}
+    \draw[->] (\a) -- (\b);
+  \coordinate (be) at ($(y2)!0.3!(x1)$);
+  \draw[gray, thin, <-, shorten >=0pt] (be) to[out=20,in=180] (3.4,1.2)
+    node[right] {back edge};
+\end{tikzpicture}
+\end{center}
+
+\begin{algorithm}[Ford--Fulkerson]\label{L30:alg:ff}
+While the residual graph has an augmenting path:
+\begin{enumerate}
+  \item find an augmenting path in the residual graph;
+  \item push flow along it and update the residual graph.
+\end{enumerate}
+\end{algorithm}
+
+We will find each augmenting path using a random walk. A walk from $s$ to
+$t$ in the residual graph contains a path from $s$ to $t$, which is an
+augmenting path.
+
+\subsection{The expected time of the random walks}
+
+Throughout this subsection, $G = (X \cup Y, E)$ is a
+\added{connected} $d$-regular bipartite graph, $n = \abs{X} = \abs{Y}$,
+and the flow network is that of \cref{L30:ex:regular}. Let $M$ be a
+matching of size $k < n$, viewed as an integral flow of value $k$, and let
+$G_M$ be its residual graph. Let $X_M \subseteq X$ and $Y_M \subseteq Y$ be
+the matched vertices, and $X_U = X \setminus X_M$ and $Y_U = Y \setminus
+Y_M$ the unmatched ones, so that $\abs{X_U} = \abs{Y_U} = n - k$. For
+$y \in Y_M$, let $M(y)$ denote the match of $y$. The edges of $G_M$ are:
+$s \to x$ for $x \in X_U$ and $x \to s$ for $x \in X_M$; $x \to y$ for each
+unmatched edge $(x, y) \in E \setminus M$, and $y \to x$ for each matched
+edge $(x, y) \in M$; $y \to t$ for $y \in Y_U$ and $t \to y$ for
+$y \in Y_M$ (\cref{L30:fig:residual}).
+
+The \emph{random walk} in $G_M$ starts at a vertex, leaves each vertex
+along a uniformly random out-edge, except that it never uses the edges
+$x \to s$ and $t \to y$, and stops when it reaches $t$. Its \emph{back
+edges} are its steps $y \to M(y)$ along matched edges.
+
+\begin{definition}\label{L30:def:b}
+For a vertex $x$ of $G_M$, let $b(x)$ be the expected number of back edges
+on the random walk from $x$ to $t$ in $G_M$.
+\end{definition}
+
+\begin{theorem}\label{L30:thm:total}
+Starting from the empty matching, run Ford--Fulkerson on the flow network
+of $G$, and find each augmenting path by a random walk from $s$ to $t$ in
+the current residual graph. Assume that the walk can leave a vertex along
+a uniformly random out-edge in $O(1)$ time. Then the total expected time
+of the walks is $O(n \log n)$.
+\end{theorem}
+
+\begin{remark}
+Neither the number of edges $\abs{E} = dn$ nor $d$ appears in the bound: in expectation, the walks
+inspect only $O(n \log n)$ edges.
+\end{remark}
+
+\begin{theorem}\label{L30:thm:backedges}
+Let $M$ be a matching of size $k < n$. The expected number of back edges
+on the random walk from $s$ to $t$ in $G_M$ is
+$b(s) \le \frac{n}{n-k} - 1$.
+\end{theorem}
+
+We first show that \cref{L30:thm:backedges} implies
+\cref{L30:thm:total}.
+
+\begin{definition}\label{L30:def:bk}
+For $0 \le k < n$, let $M_k$ be the matching of size $k$ found by the
+algorithm of \cref{L30:thm:total}, and write $s_k$ for the source $s$ of
+$G_{M_k}$. Given $M_k$, let $b_k(x)$ be the expected number of back edges
+on the random walk from $x$ to $t$ in $G_{M_k}$, and let
+$\mathrm{Path}(s_k)$ be the expected number of edges on the random walk
+from $s$ to $t$ in $G_{M_k}$.
+\end{definition}
+
+\begin{proof}[Proof that \cref{L30:thm:backedges} implies
+\cref{L30:thm:total}]
+Let $\mathrm{total}$ be the total number of edges on the $n$ walks. Each
+walk takes time proportional to the number of its edges, so it suffices to
+bound $\E[\mathrm{total}]$. Given $M_k$, we have
+\[
+  \mathrm{Path}(s_k) = 3 + 2 b_k(s)
+  \le 3 + 2\Bigl(\frac{n}{n-k} - 1\Bigr) = 1 + \frac{2n}{n-k} .
+\]
+\added{Indeed, the walk uses one edge out of $s$, one edge into $t$, and
+one forward edge from $X$ to $Y$ just before $t$. Each back edge from $Y$
+to $X$ is followed by one more forward edge, so each back edge costs two
+edges.} The last equality holds because
+$3 + \frac{2k}{n-k} = 1 + \frac{2n - 2k + 2k}{n-k}$. Since this bound
+does not depend on $M_k$,
+\[
+  \E[\mathrm{total}] = \sum_{k=0}^{n-1} \E\bigl[\mathrm{Path}(s_k)\bigr]
+  \mathrel{\added{\le}} \sum_{k=0}^{n-1} \Bigl(1 + \frac{2n}{n-k}\Bigr)
+  = n + 2n \sum_{i=1}^{n} \frac{1}{i} = O(n \log n) . \qedhere
+\]
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[>=Stealth, thick, shorten >=1pt,
+    every node/.style={font=\small},
+    blob/.style={draw, ellipse, minimum width=1.0cm, minimum height=1.25cm,
+      inner sep=0pt}]
+  \node[circle,fill,inner sep=1.3pt,label=left:$s$] (s) at (0,0) {};
+  \node[circle,fill,inner sep=1.3pt,label=right:$t$] (t) at (5.2,0) {};
+  \node[blob] (XM) at (1.7,0.85)  {$X_M$};
+  \node[blob] (XU) at (1.7,-0.85) {$X_U$};
+  \node[blob] (YM) at (3.5,0.85)  {$Y_M$};
+  \node[blob] (YU) at (3.5,-0.85) {$Y_U$};
+  \draw[->] (XM.200) -- (s);
+  \draw[->] (XM.235) -- (s);
+  \draw[->] (s) -- (XU.140);
+  \draw[->] (s) -- (XU.170);
+  \draw[->] (YM.150) -- (XM.30);
+  \draw[->] (YM.190) -- (XM.350);
+  \draw[->] (XM.10) -- (YM.170);
+  \draw[->] (XM.330) -- (YM.210);
+  \draw[->] (XM.300) -- (YU.135);
+  \draw[->] (XM.280) -- (YU.155);
+  \draw[->] (XU.40) -- (YM.225);
+  \draw[->] (XU.5) -- (YU.175);
+  \draw[->] (XU.345) -- (YU.195);
+  \draw[->] (YU.25) -- (t);
+  \draw[->] (YU.0) -- (t);
+  \draw[->] (t) -- (YM.345);
+  \draw[->] (t) -- (YM.10);
+  \draw[gray, thin] (0.55,0.3) to[out=120,in=-30] (0.1,1.0)
+    node[above] {not used};
+  \draw[gray, thin] (4.5,0.45) to[out=60,in=210] (4.9,1.1)
+    node[above] {not used};
+\end{tikzpicture}
+\caption{The residual graph $G_M$. Between $X_M$ and $Y_M$, matched edges
+point from $Y_M$ to $X_M$ and unmatched edges from $X_M$ to $Y_M$. The
+walk never uses the edges into $s$ or out of $t$.}
+\label{L30:fig:residual}
+\end{figure}
+
+\begin{proof}[Proof of \cref{L30:thm:backedges}]
+The residual graph has the form shown in \cref{L30:fig:residual}. Our goal
+is to bound $b(s)$; the walk from $s$ moves through the parts of $G_M$ as
+follows.
+\begin{center}
+\begin{tikzpicture}[>=Stealth, thick, gray, shorten >=1pt,
+    every node/.style={font=\small}]
+  \node[circle,fill,inner sep=1.3pt,label=left:$s$] (s) at (0,0.2) {};
+  \node[circle,fill,inner sep=1.3pt,label=right:$t$] (t) at (5.0,0.4) {};
+  \draw (1.7,0) ellipse (0.55 and 1.2);
+  \draw (1.15,0) -- (2.25,0);
+  \node at (1.7,0.55) {$X_M$};
+  \node at (1.7,-0.55) {$X_U$};
+  \draw (3.4,0) ellipse (0.55 and 1.2);
+  \draw (2.85,0) -- (3.95,0);
+  \node at (3.4,0.55) {$Y_M$};
+  \node at (3.4,-0.55) {$Y_U$};
+  \draw[->] (s) to[bend right=10] (1.2,-0.55);
+  \draw[->] (2.9,0.75) -- (2.2,0.75);
+  \draw[->] (2.9,0.5) -- (2.25,0.5);
+  \draw[->] (2.9,0.3) -- (2.25,0.3);
+  \draw[->] (2.2,-0.2) -- (2.5,-0.1);
+  \draw[->] (2.25,-0.5) -- (2.5,-0.5);
+  \draw[->] (3.95,-0.3) to[bend left=10] (t);
+  \draw[->] (3.9,-0.75) to[bend right=10] (t);
+\end{tikzpicture}
+\end{center}
+
+\added{All the values $b(\cdot)$ are finite. Otherwise, since the walk is a
+finite Markov chain, it reaches with positive probability a nonempty set
+$S \subseteq X \cup Y$ that it never leaves and that misses $Y_U$. Every
+unmatched neighbor of a vertex of $S \cap X$ then lies in $S$, and
+$S \cap Y \subseteq Y_M$ has its matches in $S \cap X_M$, so
+$\abs{S \cap Y} \le \abs{S \cap X_M}$. Counting the edges between
+$S \cap X$ and $S \cap Y$, at most $d$ at each vertex of $S \cap Y$,
+gives
+\[
+  d \abs{S \cap Y} \ge (d-1) \abs{S \cap X_M} + d \abs{S \cap X_U}
+  + \abs{S \cap Y} .
+\]
+Hence $S \cap X_U = \emptyset$ and equality holds throughout, so every
+edge of $G$ at a vertex of $S$ stays in $S$. Since $G$ is connected,
+$S = X \cup Y$, which contradicts $k < n$.}
+
+We now collect equations for $b$. If $k \ge 1$, then $n \ge 2$, so
+$d \ge 2$ because $G$ is connected.
+\begin{enumerate}
+  \item[1)] If $y \in Y_U$, the walk moves to $t$, so
+  \begin{equation}\label{L30:eq:0}
+    b(y) = 0 . \tag{0}
+  \end{equation}
+
+  \item[2)] If $y \in Y_M$, the only edge the walk can use out of $y$ is
+  the back edge to $M(y)$, so $b(y) = 1 + b\bigl(M(y)\bigr)$. Since $M$ is
+  a bijection from $Y_M$ to $X_M$, summing over $Y$ and using
+  \eqref{L30:eq:0} gives
+  \begin{equation}\label{L30:eq:1}
+    \sum_{y \in Y} b(y) = k + \sum_{x \in X_M} b(x) . \tag{1}
+  \end{equation}
+
+  \item[3)] The walk from $s$ moves to a uniformly random vertex of $X_U$,
+  so
+  \begin{equation}\label{L30:eq:2}
+    b(s) = \frac{1}{n-k} \sum_{x \in X_U} b(x) . \tag{2}
+  \end{equation}
+
+  \item[4a)] Let $x \in X_U$. All $d$ edges at $x$ are unmatched, so
+  $b(x) = \frac{1}{d} \sum_{(x,y) \in E} b(y)$, that is,
+  \begin{equation}\label{L30:eq:3}
+    d\, b(x) = \sum_{(x,y) \in E} b(y) \qquad (x \in X_U). \tag{3}
+  \end{equation}
+
+  \item[4b)] Let $x \in X_M$. The walk leaves $x$ along one of its $d - 1$
+  unmatched edges, so
+  $b(x) = \frac{1}{d-1} \sum_{(x,y) \in E \setminus M} b(y)$, that is,
+  \begin{equation}\label{L30:eq:4}
+    (d-1)\, b(x) = \sum_{(x,y) \in E \setminus M} b(y) . \tag{4}
+  \end{equation}
+  If $(x, y) \in M$, then $b(y) = 1 + b(x)$ by 2), that is,
+  \begin{equation}\label{L30:eq:5}
+    1 + b(x) = b(y) . \tag{5}
+  \end{equation}
+  Hence
+  \begin{align*}
+    d\, b(x) + 1 &= (d-1)\, b(x) + b(x) + 1 \\
+    &= \sum_{(x,y) \in E \setminus M} b(y) + b(x) + 1
+      && \text{by \eqref{L30:eq:4}} \\
+    &= \sum_{(x,y) \in E} b(y) && \text{by \eqref{L30:eq:5}} ,
+  \end{align*}
+  that is,
+  \begin{equation}\label{L30:eq:6}
+    d\, b(x) = \sum_{(x,y) \in E} b(y) - 1 \qquad (x \in X_M). \tag{6}
+  \end{equation}
+\end{enumerate}
+
+Adding \eqref{L30:eq:6} over $X_M$ and \eqref{L30:eq:3} over $X_U$, and
+using that every $y \in Y$ has $d$ neighbors, we get
+\begin{align}
+  d \sum_{x \in X} b(x)
+  &= d \sum_{x \in X_M} b(x) + d \sum_{x \in X_U} b(x) \notag\\
+  &= -k + \sum_{x \in X} \sum_{(x,y) \in E} b(y) \notag\\
+  &= -k + d \sum_{y \in Y} b(y) . \label{L30:eq:7}\tag{7}
+\end{align}
+By \eqref{L30:eq:1}, this becomes
+\begin{align}
+  d \sum_{x \in X} b(x)
+  &= -k + d \Bigl(k + \sum_{x \in X_M} b(x)\Bigr) \notag\\
+  &= (d-1) k + d \sum_{x \in X_M} b(x) . \label{L30:eq:8}\tag{8}
+\end{align}
+Subtracting $d \sum_{x \in X_M} b(x)$, which is finite, from both sides of
+\eqref{L30:eq:8} gives
+\begin{equation}\label{L30:eq:9}
+  d \sum_{x \in X_U} b(x) = (d-1) k . \tag{9}
+\end{equation}
+Finally, by \eqref{L30:eq:2} and \eqref{L30:eq:9},
+\[
+  b(s) = \frac{1}{n-k} \sum_{x \in X_U} b(x)
+  = \frac{(d-1) k}{d (n-k)}
+  \le \frac{k}{n-k} = \frac{n}{n-k} - 1 . \qedhere
+\]
+\end{proof}
+
+\begin{remark}
+\added{Connectivity is used only to make $b$ finite. For a disconnected
+$G$, the walk from $s$ never enters a component without unmatched
+vertices, and the same computation on the other components gives
+$b(s) = \frac{(d-1) k'}{d (n-k)} \le \frac{n}{n-k} - 1$, where $k' \le k$
+counts the matched edges in those components. So
+\cref{L30:thm:backedges,L30:thm:total} hold for every $d$-regular
+bipartite graph.}
+\end{remark}

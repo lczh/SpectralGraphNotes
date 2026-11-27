@@ -1,0 +1,416 @@
+\section{Solving Symmetric Diagonally Dominant (SDD) Systems}\label{ch:L26}
+\chaptersource{Lecture of April 8, 2020. Based on Gary L.~Miller's
+handwritten notes.}
+
+A symmetric diagonally dominant matrix differs from a Laplacian in that its
+off-diagonal entries may be positive. This lecture reduces solving such
+systems to solving Laplacian systems. We view an SDD matrix as the
+Laplacian of a graph whose edges may have negative weights, and show that a
+change of variables makes every weight positive exactly when every cycle
+has positive sign. When some cycle is negative, we solve the system through
+the Laplacian of a double cover of the graph, and we compare the
+eigenvalues and eigenvectors of the two Laplacians.
+
+\subsection{Solving symmetric diagonally dominant systems}\label{L26:sec:sdd}
+
+\begin{definition}\label{L26:def:sdd}
+A matrix $A \in \R^{n \times n}$ is \emph{symmetric diagonally dominant
+(SDD)} if $A^{\top} = A$ and $a_{ii} \ge \sum_{j \ne i} \abs{a_{ij}}$ for
+every $i$.
+\end{definition}
+
+Our goal is to reduce solving SDD systems to solving Laplacian systems. The
+first idea is a \emph{change of variables}.
+
+\begin{example}\label{L26:ex:twobytwo}
+The matrix $A = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}$ is SDD but
+not a Laplacian. Consider the system
+\[
+  \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}
+  \begin{pmatrix} x \\ y \end{pmatrix}
+  = \begin{pmatrix} a \\ b \end{pmatrix} .
+\]
+We change variables to $x' = -x$ and $a' = -a$. The system becomes
+\[
+  \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}
+  \begin{pmatrix} -x' \\ y \end{pmatrix}
+  = \begin{pmatrix} -a' \\ b \end{pmatrix} ,
+  \quad\text{that is,}\quad
+  \begin{pmatrix} -1 & 0 \\ 0 & 1 \end{pmatrix}
+  \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}
+  \begin{pmatrix} -1 & 0 \\ 0 & 1 \end{pmatrix}
+  \begin{pmatrix} x' \\ y \end{pmatrix}
+  = \begin{pmatrix} a' \\ b \end{pmatrix} ,
+\]
+which is the Laplacian system
+\[
+  \begin{pmatrix} 1 & -1 \\ -1 & 1 \end{pmatrix}
+  \begin{pmatrix} x' \\ y \end{pmatrix}
+  = \begin{pmatrix} a' \\ b \end{pmatrix} .
+\]
+\end{example}
+
+For $i \ne j$, let $\chi_{ij} = \chi_i - \chi_j$, and let
+$H_{ij} = \chi_{ij} \chi_{ij}^{\top}$ and
+$P_{ij} = (\chi_i + \chi_j)(\chi_i + \chi_j)^{\top}$. In rows and columns
+$i$ and $j$, these matrices are
+$\begin{pmatrix} 1 & -1 \\ -1 & 1 \end{pmatrix}$ and
+$\begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}$, and all their other entries
+are $0$. Recall that a Laplacian $A$ satisfies
+$A = \sum_{i < j} (-a_{ij}) H_{ij}$. An SDD matrix $A$ satisfies
+\[
+  A = \sum_{\substack{i < j \\ a_{ij} < 0}} (-a_{ij}) H_{ij}
+  + \sum_{\substack{i < j \\ a_{ij} > 0}} a_{ij} P_{ij}
+  + \Delta ,
+\]
+where $\Delta$ is diagonal with
+$\Delta_{ii} = a_{ii} - \sum_{j \ne i} \abs{a_{ij}} \ge 0$.
+
+\begin{definition}\label{L26:def:graph}
+Let $A$ be SDD. Its graph is $\operatorname{Graph}(A) = (V, E, W)$, where
+$V = \{ v_1, \dots, v_n \}$, $E$ contains the edge $v_i v_j$ for each pair
+$i \ne j$ with $a_{ij} \ne 0$, and this edge has weight
+$W_{ij} = -a_{ij}$. Conversely, for a graph $G = (V, E, W)$ with nonzero
+real edge weights, its \emph{Laplacian} is
+\[
+  L_G \coloneqq \sum_{W_{ij} > 0} W_{ij} H_{ij}
+  + \sum_{W_{ij} < 0} \abs{W_{ij}}\, P_{ij} ,
+\]
+the sums running over the edges $v_i v_j$ of $G$.
+\end{definition}
+
+Thus an SDD matrix is $A = L_{\operatorname{Graph}(A)} + \Delta$: we view it
+as the Laplacian of a graph with both positive and negative edge weights,
+plus a nonnegative diagonal. If all edge weights are positive, then
+$L_{\operatorname{Graph}(A)}$ is an ordinary Laplacian. We ask when a change
+of variables makes all edge weights positive. Consider changes of variables
+of the form
+\begin{equation}\label{L26:eq:cov}
+  x_i' = -x_i \quad\text{and}\quad b_i' = -b_i . \tag{$*$}
+\end{equation}
+In matrix form, \eqref{L26:eq:cov} replaces $A x = b$ by
+$(S A S)(S x) = S b$, where $S$ is diagonal with $S_{ii} = -1$ and
+$S_{kk} = 1$ for $k \ne i$. Conjugating by $S$ negates the off-diagonal
+entries in row and column $i$ and nothing else, so \eqref{L26:eq:cov}
+flips the sign of every edge at $v_i$. For example:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth,scale=0.9]
+  \begin{scope}
+    \fill (0,0) circle (2pt);
+    \node[left] at (-0.25,0) {$v_i$};
+    \draw (-0.8,0.8) -- (0.8,-0.8);
+    \draw (-0.8,-0.8) -- (0.8,0.8);
+    \node[above right] at (-0.62,0.62) {$-1$};
+    \node[below right] at (0.62,0.62) {$1$};
+    \node[above left] at (-0.62,-0.62) {$-1$};
+    \node[below left] at (0.62,-0.62) {$1$};
+  \end{scope}
+  \draw[-{Implies},double distance=1.5pt] (1.4,0) -- (2.3,0);
+  \begin{scope}[xshift=3.6cm]
+    \fill (0,0) circle (2pt);
+    \node[left] at (-0.25,0) {$v_i$};
+    \draw (-0.8,0.8) -- (0.8,-0.8);
+    \draw (-0.8,-0.8) -- (0.8,0.8);
+    \node[above right] at (-0.62,0.62) {$1$};
+    \node[below right] at (0.62,0.62) {$-1$};
+    \node[above left] at (-0.62,-0.62) {$1$};
+    \node[below left] at (0.62,-0.62) {$-1$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+A \emph{change of variables} (COV) applies \eqref{L26:eq:cov} at every
+vertex of a set $F \subseteq V$. It replaces $A$ by $S A S$, where
+$S = \diag(s)$ with $s_k = -1$ for $v_k \in F$ and $s_k = 1$ otherwise,
+and it changes the weight of an edge $v_y v_z$ to $s_y s_z W_{yz}$.
+
+\begin{definition}\label{L26:def:sign}
+The \emph{sign} of an edge $e$ is $\sign(e) \in \{ 1, -1 \}$, the sign of
+its weight. For a path, a cycle or a walk $C$, let
+$\sign(C) = \prod_{e \in C} \sign(e)$, where an edge traversed several
+times appears with its multiplicity. We call $C$ \emph{positive} if
+$\sign(C) = 1$ and \emph{negative} if $\sign(C) = -1$.
+\end{definition}
+
+\begin{theorem}\label{L26:thm:cov}
+Let $G$ be a graph with nonzero real edge weights. All cycles of $G$ have
+positive sign if and only if there is a change of variables after which all
+edge weights are positive.
+\end{theorem}
+
+\begin{proof}
+($\Leftarrow$) A change of variables does not change the sign of a cycle:
+a cycle through $v_i$ contains exactly two edges at $v_i$, and
+\eqref{L26:eq:cov} flips both. If all weights are positive after the
+change, then every cycle is positive afterward, and hence before.
+
+($\Rightarrow$) We may assume that $G$ is connected, since a change of
+variables on one connected component does not affect the others. Fix a
+vertex $x \in V$.
+
+\begin{claim*}
+All walks from $x$ to a vertex $y$ have the same sign.
+\end{claim*}
+
+\added{First, every closed walk $Z$ is positive. We induct on the length
+$\ell$ of $Z$. If $\ell = 0$, then $\sign(Z) = 1$. If no vertex repeats
+on $Z$ apart from its endpoints, then either $Z$ is a cycle, which is
+positive by hypothesis, or $\ell = 2$ and $Z$ traverses one edge twice,
+so $\sign(Z) = \sign(e)^2 = 1$. Otherwise, some vertex occurs at two
+positions $i < j$ of $Z$ that are not its two ends; cutting $Z$ at these
+positions writes it as two shorter closed walks whose signs multiply to
+$\sign(Z)$, and both are positive by induction.}
+
+Let $P_{xy}$ and $P'_{xy}$ be walks from $x$ to $y$, and let $P'_{yx}$ be
+the reverse of $P'_{xy}$. Then $P_{xy} * P'_{yx}$ is a closed walk, so
+\[
+  1 = \sign(P_{xy} * P'_{yx}) = \sign(P_{xy}) \cdot \sign(P'_{yx})
+  = \sign(P_{xy}) \cdot \sign(P'_{xy}) ,
+\]
+and hence $\sign(P_{xy}) = \sign(P'_{xy})$. This proves the claim.
+
+Since $G$ is connected, we may define $P(y) = \sign(P_{xy})$ for any walk
+$P_{xy}$ from $x$ to $y$. Now apply the COV \eqref{L26:eq:cov} at
+every $y$ with $P(y) = -1$. \added{Let $e = v_y v_z$ be an edge. Then
+$P(z) = P(y) \sign(e)$, by following $P_{xy}$ with $e$. Thus after the COV
+the sign of $e$ is $P(y) \sign(e) P(z) = P(y)^2 \sign(e)^2 = +1$.}
+\end{proof}
+
+\begin{algorithm}[Solving $L_G x = b$]\label{L26:alg:solve}
+Let $G$ be a graph with nonzero real edge weights, and $A = L_G$.
+\begin{enumerate}
+  \item If all cycles of $G$ are positive:
+  \begin{enumerate}
+    \item find a change of variables $S$ such that the graph $G_S$ of
+    $S L_G S$ has positive weights (\cref{L26:thm:cov});
+    \item solve the Laplacian system $L_{G_S} \tilde{x} = S b$;
+    \item undo the change of variables: return $x = S \tilde{x}$.
+  \end{enumerate}
+  \item If $G$ has a negative cycle:
+  \begin{enumerate}
+    \item we may assume that $G$ is connected, since each connected
+    component gives a separate system;
+    \item construct the double cover $\bar{G}$ of $G$
+    (\cref{L26:def:doublecover});
+    \item solve the Laplacian system of the double cover, as described in
+    \cref{L26:claim:lift,L26:claim:unique}.
+  \end{enumerate}
+\end{enumerate}
+\end{algorithm}
+
+\subsection{Double cover}\label{L26:sec:doublecover}
+
+\begin{definition}\label{L26:def:doublecover}
+Let $G = (V, E, W)$ with $V = \{ v_1, \dots, v_n \}$ and nonzero real edge
+weights $w_{ij}$. The \emph{double cover} of $G$ is the graph
+$\bar{G} = (\bar{V}, \bar{E}, \bar{w})$ with
+$\bar{V} = \{ v_1, v_1', \dots, v_n, v_n' \}$ and the following edges, for
+each edge $v_i v_j$ of $G$:
+\begin{enumerate}
+  \item if $w_{ij} > 0$, the edges $v_i v_j$ and $v_i' v_j'$, both of
+  weight $w_{ij}$;
+  \item if $w_{ij} < 0$, the edges $v_i v_j'$ and $v_i' v_j$, both of
+  weight $-w_{ij}$.
+\end{enumerate}
+\end{definition}
+
+The two cases look as follows:
+\begin{center}
+\begin{tikzpicture}[thick,>=Stealth]
+  \begin{scope}
+    \fill (0,0) circle (1.5pt) node[left]{$v_i$};
+    \fill (1.4,0) circle (1.5pt) node[right]{$v_j$};
+    \fill (0,-0.9) circle (1.5pt) node[left]{$v_i'$};
+    \fill (1.4,-0.9) circle (1.5pt) node[right]{$v_j'$};
+    \draw (0,0) -- node[above]{$w_{ij}$} (1.4,0);
+    \draw (0,-0.9) -- node[below]{$w_{ij}$} (1.4,-0.9);
+    \node at (0.7,-1.8) {$w_{ij} > 0$};
+  \end{scope}
+  \begin{scope}[xshift=4.2cm]
+    \fill (0,0) circle (1.5pt) node[left]{$v_i$};
+    \fill (1.4,0) circle (1.5pt) node[right]{$v_j$};
+    \fill (0,-0.9) circle (1.5pt) node[left]{$v_i'$};
+    \fill (1.4,-0.9) circle (1.5pt) node[right]{$v_j'$};
+    \draw (0,0) -- (1.4,-0.9);
+    \draw (0,-0.9) -- (0.55,-0.55);
+    \draw (0.85,-0.35) -- (1.4,0);
+    \node[above] at (0.7,0) {$-w_{ij}$};
+    \node[below] at (0.7,-0.9) {$-w_{ij}$};
+    \node at (0.7,-1.8) {$w_{ij} < 0$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+All edge weights of $\bar{G}$ are positive. A walk in $G$ that starts at
+$v_a$ lifts to a walk in $\bar{G}$ that starts at $v_a$ (or at $v_a'$): it
+stays in the same copy along positive edges and switches between the
+unprimed and the primed copy along negative edges.
+
+\begin{claim}\label{L26:claim:connected}
+If $G$ is connected and has a negative cycle, then $\bar{G}$ is connected.
+\end{claim}
+
+\begin{proof}
+It suffices to show that $v_i$ is connected to $v_i'$ for every
+$i$. \added{Indeed, since $G$ is connected, a path from $v_1$ to $v_i$ in $G$
+lifts to a path in $\bar{G}$ from $v_1$ to $v_i$ or to $v_i'$, so then
+every vertex of $\bar{G}$ is joined to $v_1$.} Let $C$ be a negative cycle
+and $P$ a path from $v_i$ to $C$.
+
+\begin{claim*}
+The closed walk $P, C, P^{R}$ is negative.
+\end{claim*}
+
+Its sign is $\sign(P)^2 \sign(C) = -1$. \added{A walk in $G$ lifts to a
+walk in $\bar{G}$ that changes copies exactly at the negative edges.} Thus
+$P, C, P^{R}$, a negative closed walk at $v_i$, lifts to a walk from $v_i$
+to $v_i'$.
+\end{proof}
+
+\begin{corollary}\label{L26:cor:rank}
+If $G$ is connected and has a negative cycle, then $L(\bar{G})$ has rank
+$2n - 1$.
+\end{corollary}
+
+\begin{proof}
+By \cref{L26:claim:connected}, $\bar{G}$ is a connected graph on $2n$
+vertices with positive weights, so its Laplacian has rank $2n - 1$ by
+\cref{L02:thm:kernel}.
+\end{proof}
+
+For the rest of this lecture, $G$ is connected and has a negative cycle.
+Let
+\[
+  G^{+} = (V, E^{+}, w^{+}) , \quad\text{where } e \in E^{+} \text{ if }
+  e \in E \text{ and } w(e) > 0 , \text{ and } w^{+}(e) = w(e) ,
+\]
+and let $G^{-} = (V, E^{-}, w^{-})$, where $e \in E^{-}$ if $e \in E$ and
+$w(e) < 0$, and $w^{-}(e) = -w(e)$. Let $A^{+}$ and $A^{-}$ be the
+adjacency matrices of $G^{+}$ and $G^{-}$, both nonnegative, and let $D$
+be diagonal with $D_{ii} = \sum_j \abs{w_{ij}}$. Then
+$L \coloneqq L_G = D - A^{+} + A^{-}$. With the vertices of $\bar{G}$
+ordered $v_1, \dots, v_n, v_1', \dots, v_n'$,
+\[
+  \bar{A} = \begin{pmatrix} A^{+} & A^{-} \\ A^{-} & A^{+} \end{pmatrix}
+\]
+is the adjacency matrix of $\bar{G}$, each vertex $v_i$ and $v_i'$ has
+degree $D_{ii}$ in $\bar{G}$, and
+\[
+  L(\bar{G}) = \begin{pmatrix} D & 0 \\ 0 & D \end{pmatrix} - \bar{A}
+  \eqqcolon \bar{L} = L_{\bar{G}} .
+\]
+Since $\bar{L} \begin{pmatrix} \one \\ \one \end{pmatrix}
+= \begin{pmatrix} 0 \\ 0 \end{pmatrix}$, \cref{L26:cor:rank} shows that
+the null space of $\bar{L}$ is spanned by $(\one; \one)$.
+
+\begin{claim}\label{L26:claim:lift}
+For $x, b \in \R^n$, $L x = b$ if and only if
+$\bar{L} \begin{pmatrix} x \\ -x \end{pmatrix}
+= \begin{pmatrix} b \\ -b \end{pmatrix}$.
+\end{claim}
+
+\begin{proof}
+\added{By the block form of $\bar{L}$,}
+\[
+  \added{\bar{L} \begin{pmatrix} x \\ -x \end{pmatrix}
+  = \begin{pmatrix} D x - A^{+} x + A^{-} x \\
+                    -A^{-} x - D x + A^{+} x \end{pmatrix}
+  = \begin{pmatrix} L x \\ -L x \end{pmatrix} .}
+  \qedhere
+\]
+\end{proof}
+
+\begin{claim}\label{L26:claim:unique}
+If $\bar{L} \begin{pmatrix} x \\ y \end{pmatrix}
+= \begin{pmatrix} b \\ -b \end{pmatrix}$ and
+$\begin{pmatrix} x \\ y \end{pmatrix}^{\top} \one = 0$, then $y = -x$.
+\end{claim}
+
+\begin{proof}
+\added{Let $J = \begin{pmatrix} 0 & I \\ I & 0 \end{pmatrix}$, which swaps
+$v_i$ and $v_i'$. The block form of $\bar{L}$ gives
+$J \bar{L} J = \bar{L}$, so
+$\bar{L} \bigl( -J (x; y) \bigr) = -J (b; -b) = (b; -b)$. Hence
+$(x; y) + J (x; y) = (x + y; x + y)$ lies in the null space of $\bar{L}$,
+so $x + y = c \one$ for some $c \in \R$. Then
+$0 = \one^{\top} x + \one^{\top} y = c n$, so $c = 0$ and $y = -x$.}
+\end{proof}
+
+We now compare the eigenvalues and eigenvectors of $L$ and $\bar{L}$.
+First, $L$ is nonsingular: if $L x = 0$, then
+$\bar{L} (x; -x) = 0$ by \cref{L26:claim:lift}, so $(x; -x)$ is a multiple
+of $(\one; \one)$, which forces $x = 0$. By the computation in the proof of
+\cref{L26:claim:lift},
+\begin{equation}\label{L26:eq:odd}
+  L x = \lambda x \implies
+  \bar{L} \begin{pmatrix} x \\ -x \end{pmatrix}
+  = \lambda \begin{pmatrix} x \\ -x \end{pmatrix} . \tag{1}
+\end{equation}
+Since $L$ is symmetric, it has $n$ orthonormal eigenvectors, so
+\eqref{L26:eq:odd} gives $n$ orthogonal eigenvectors of $\bar{L}$.
+
+Consider the involution $f$ of $\bar{V}$ with $f(v_i) = v_i'$ and
+$f(v_i') = v_i$. It is an automorphism of $\bar{G}$: it maps the edges
+$v_i v_j$ and $v_i' v_j'$ to each other, and likewise $v_i v_j'$ and
+$v_i' v_j$, with the same weights. In matrix form, $J \bar{L} J = \bar{L}$.
+We call $(x; -x)$ an \emph{odd} vector, since $f$ negates it, and
+$(x; x)$ an \emph{even} vector. The $n$ eigenvectors from
+\eqref{L26:eq:odd} span the $n$-dimensional space of odd vectors, so we
+have found all the odd eigenvectors. The even vectors form the orthogonal
+complement, which is invariant under the symmetric matrix $\bar{L}$. Thus
+the missing eigenvectors are even:
+\[
+  \bar{L} \begin{pmatrix} x \\ x \end{pmatrix}
+  = \lambda \begin{pmatrix} x \\ x \end{pmatrix} ,
+\]
+that is, $x = x'$ on the two copies. \added{Since
+$\bar{L} (x; x) = \bigl( (D - A^{+} - A^{-}) x ; (D - A^{+} - A^{-}) x \bigr)$,
+the even eigenpairs of $\bar{L}$ are the eigenpairs of
+$D - A^{+} - A^{-}$, the Laplacian of $G$ with weights
+$\abs{w_{ij}}$.}
+
+\begin{example}\label{L26:ex:triangle}
+Let $G$ be the triangle with $w_{12} = w_{23} = 1$ and $w_{31} = -1$. Its
+double cover $\bar{G}$ is the $6$-cycle
+$v_1 v_2 v_3 v_1' v_2' v_3'$ with unit weights:
+\begin{center}
+\begin{tikzpicture}[thick,
+    v/.style={circle,fill,inner sep=1.3pt}]
+  \node at (-1.9,0.5) {$G =$};
+  \node[v,label=above:$v_1$] (a) at (0,1.1) {};
+  \node[v,label=right:$v_2$] (b) at (0.7,0) {};
+  \node[v,label=left:$v_3$] (c) at (-0.7,0) {};
+  \draw (a) -- node[right]{$1$} (b) -- node[below]{$1$} (c)
+        -- node[left]{$-1$} (a);
+  \begin{scope}[xshift=4cm,yshift=0.5cm]
+    \node at (-2.3,0) {$\bar{G} =$};
+    \node[v,label=above:$v_1$] (h1) at (120:0.9) {};
+    \node[v,label=above:$v_2$] (h2) at (60:0.9) {};
+    \node[v,label=right:$v_3$] (h3) at (0:0.9) {};
+    \node[v,label=below:$v_1'$] (h4) at (-60:0.9) {};
+    \node[v,label=below:$v_2'$] (h5) at (-120:0.9) {};
+    \node[v,label=left:$v_3'$] (h6) at (180:0.9) {};
+    \draw (h1) -- node[above]{\small $1$} (h2)
+          -- node[above right]{\small $1$} (h3)
+          -- node[below right]{\small $1$} (h4)
+          -- node[below]{\small $1$} (h5)
+          -- node[below left]{\small $1$} (h6)
+          -- node[above left]{\small $1$} (h1);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+The even eigenpairs of $\bar{L}$ are the eigenpairs of the triangle with
+all weights \added{$1$}:
+\begin{center}
+\begin{tikzpicture}[thick,
+    v/.style={circle,fill,inner sep=1.3pt}]
+  \node[v,label=above:$v_1$] (a) at (0,1.1) {};
+  \node[v,label=right:$v_2$] (b) at (0.7,0) {};
+  \node[v,label=left:$v_3$] (c) at (-0.7,0) {};
+  \draw (a) -- node[right]{\added{$1$}} (b) -- node[below]{\added{$1$}} (c)
+        -- node[left]{\added{$1$}} (a);
+\end{tikzpicture}
+\end{center}
+\added{Numerically, $\bar{L}$ has eigenvalues $0, 1, 1, 3, 3, 4$. The
+unit-weight triangle has eigenvalues $0, 3, 3$ (the even part), and
+$L = \begin{pmatrix} 2 & -1 & 1 \\ -1 & 2 & -1 \\ 1 & -1 & 2 \end{pmatrix}$
+has eigenvalues $1, 1, 4$ (the odd part).}
+\end{example}
